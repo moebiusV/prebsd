@@ -2,6 +2,7 @@
 """fetch-inputs: keeps on disk every download the dev images need.
 
   fetch-inputs iso [NAME...]      installer images, checked against the vendor checksum files
+  fetch-inputs debootstrap [ARCH] debootstrap base tarballs (unprivileged)
   fetch-inputs rootfs             Alpine minirootfs tarballs
   fetch-inputs pkgs FAM-ARCH...   package closure of dev/packages/FAMILY.txt (all families if none)
   fetch-inputs index              rebuild mirror/dev/inputs/INPUTS.json from the per-family manifests
@@ -303,7 +304,7 @@ def alpine_check_c(path, c):
 
 def alpine_rootfs():
     base = ALP + "releases/"
-    for arch in ("x86", "x86_64"):
+    for arch in ("x86", "x86_64", "s390x"):
         d = os.path.join(INP, "alpine-minirootfs-" + arch)
         os.makedirs(d, exist_ok=True)
         yml = os.path.join(d, "latest-releases.yaml")
@@ -693,7 +694,7 @@ def openbsd(arch):
 
 
 # ---------------------------------------------------------------- driver
-FAMS = {"alpine-x86_64": lambda: alpine("x86_64"), "alpine-x86": lambda: alpine("x86"),
+FAMS = {"alpine-x86_64": lambda: alpine("x86_64"), "alpine-s390x": lambda: alpine("s390x"), "alpine-x86": lambda: alpine("x86"),
         "debian-amd64": lambda: debian("amd64", "https://deb.debian.org/debian/", "sid", "debian sid"),
         "debian-i386": lambda: debian("i386", "https://deb.debian.org/debian/", "sid", "debian sid"),
         "debian-s390x": lambda: debian("s390x", "https://deb.debian.org/debian/", "sid", "debian sid"),
@@ -703,8 +704,45 @@ FAMS = {"alpine-x86_64": lambda: alpine("x86_64"), "alpine-x86": lambda: alpine(
         "openbsd-amd64": lambda: openbsd("amd64"), "openbsd-i386": lambda: openbsd("i386")}
 
 
+DBS = {"amd64": "https://deb.debian.org/debian", "i386": "https://deb.debian.org/debian",
+       "s390x": "https://deb.debian.org/debian", "powerpc": "https://deb.debian.org/debian-ports"}
+
+
+def cmd_debootstrap(arches):
+    """debootstrap --make-tarball runs unprivileged; powerpc needs the debian-ports keyring (taken from the Debian pool)."""
+    w = os.path.join(MIR, "work", "prep")
+    for a in arches or list(DBS):
+        t = os.path.join(INP, "debootstrap-sid-%s.tar" % a)
+        if not os.path.exists(t):
+            sd = os.path.join(w, "dbs-" + a)
+            os.makedirs(sd, exist_ok=True)
+            cmd = ["/usr/sbin/debootstrap", "--make-tarball=" + t, "--arch=" + a]
+            if a == "powerpc":
+                kd = os.path.join(w, "kr")
+                kr = os.path.join(kd, "x/usr/share/keyrings/debian-ports-archive-keyring.gpg")
+                if not os.path.exists(kr):
+                    deb = os.path.join(kd, "debian-ports-archive-keyring.deb")
+                    get("https://deb.debian.org/debian/pool/main/d/debian-ports-archive-keyring/debian-ports-archive-keyring_2026.02.04_all.deb", deb)
+                    subprocess.run(["dpkg-deb", "-x", deb, os.path.join(kd, "x")], check=True)
+                cmd.append("--keyring=" + kr)
+            subprocess.run(cmd + ["sid", sd, DBS[a]], check=True)
+        n = subprocess.run(["tar", "-tf", t], capture_output=True, check=True).stdout.decode().count(".deb")
+        if n < 20:
+            raise SystemExit("%s holds only %d debs" % (t, n))
+        h = sha(t)
+        open(t + ".sha256", "w").write("%s  %s\n" % (h, os.path.basename(t)))
+        open(t[:-4] + ".READY", "w").write("sha256 %s\n%d debs\n%s\n" % (h, n, now()))
+        print("debootstrap", a, n, "debs", h)
+    cmd_index()
+
+
 def cmd_index():
-    out = {"generated": now(), "isos": [], "families": []}
+    out = {"generated": now(), "isos": [], "families": [], "debootstrap_tarballs": []}
+    for a in DBS:
+        t = os.path.join(INP, "debootstrap-sid-%s.tar" % a)
+        if os.path.exists(t + ".sha256"):
+            out["debootstrap_tarballs"].append({"arch": a, "file": "inputs/" + os.path.basename(t), "url": DBS[a],
+                                                "size": os.path.getsize(t), "sha256": open(t + ".sha256").read().split()[0]})
     for k in ISOS:
         f, url, cfile, algo, vname, extra = ISOS[k]
         p = os.path.join(ISO, f)
@@ -731,6 +769,12 @@ def cmd_verify():
         if os.path.exists(os.path.join(ISO, ISOS[k][0])):
             ok, note = check_iso(k)
             print("iso", k, "OK" if ok else "FAIL", note)
+            bad += not ok
+    for a in DBS:
+        t = os.path.join(INP, "debootstrap-sid-%s.tar" % a)
+        if os.path.exists(t):
+            ok = sha(t) == open(t + ".sha256").read().split()[0] and subprocess.run(["tar", "-tf", t], capture_output=True).returncode == 0
+            print("debootstrap", a, "OK" if ok else "FAIL")
             bad += not ok
     for n in sorted(os.listdir(INP)) if os.path.isdir(INP) else []:
         mp = os.path.join(INP, n, "MANIFEST.json")
@@ -766,6 +810,8 @@ def main(a):
         cmd_iso(a[1:])
     elif c == "rootfs":
         alpine_rootfs()
+    elif c == "debootstrap":
+        cmd_debootstrap(a[1:])
     elif c == "pkgs":
         for f in a[1:] or list(FAMS):
             FAMS[f]()
