@@ -1,0 +1,79 @@
+{
+  "images": {
+    "alpine-edge-amd64": {
+      "arch": "amd64",
+      "base": "alpine@sha256:020dfcbaaf4cc1078bf2d9c7ba31a8466e334061dcd2f248001d68f79e52c000",
+      "built": "2026-11-04",
+      "file": "dev-alpine-edge-amd64.tar.gz",
+      "kind": "container",
+      "os": "alpine",
+      "packages": "packages/alpine.txt",
+      "platform": "linux/amd64",
+      "sha256": "a6a79e3dabc60d50877a4336a7219099632c8ec988127b2383af2bdac7cb2bca",
+      "size": 414996440,
+      "smoke": "hello -1 -2 8;make: GNU Make 4.4.1;gmake: GNU Make 4.4.1;cmake: cmake version 4.3.4;git: git version 2.56.0;python3: Python 3.14.10;clang: Alpine clang version 23.1.4;llvm-config: 23.1.4;ld.lld: LLD 23.1.4 (compatible with GNU linkers);ccache: ccache version 4.13.6;",
+      "use": "dev-images run alpine-edge-amd64 [cmd]",
+      "version": "edge"
+    },
+    "alpine-edge-i386": {
+      "arch": "i386",
+      "base": "alpine@sha256:020dfcbaaf4cc1078bf2d9c7ba31a8466e334061dcd2f248001d68f79e52c000",
+      "built": "2026-11-04",
+      "file": "dev-alpine-edge-i386.tar.gz",
+      "kind": "container",
+      "os": "alpine",
+      "packages": "packages/alpine.txt",
+      "platform": "linux/386",
+      "sha256": "a568ae594a47d0e6a5a824848cab608bfd7305a381bcfd21c6f369b4367a5e23",
+      "size": 403200898,
+      "smoke": "hello -1 -2 4;make: GNU Make 4.4.1;gmake: GNU Make 4.4.1;cmake: cmake version 4.3.4;git: git version 2.56.0;python3: Python 3.14.10;clang: Alpine clang version 23.1.4;llvm-config: 23.1.4;ld.lld: LLD 23.1.4 (compatible with GNU linkers);ccache: ccache version 4.13.6;",
+      "use": "dev-images run alpine-edge-i386 [cmd]",
+      "version": "edge"
+    },
+    "debian-sid-amd64": {
+      "arch": "amd64",
+      "base": "debian@sha256:46e441d513e81eb6c04119061b4abe68a5bae6fa55fd42bf39147e7d2a548bf5",
+      "built": "2026-11-04",
+      "file": "dev-debian-sid-amd64.tar.gz",
+      "kind": "container",
+      "os": "debian",
+      "packages": "packages/debian.txt",
+      "platform": "linux/amd64",
+      "sha256": "981ca03d92c6d9e6ad067bf84f38d137e9a9d666acc238a67cea84b3161c5213",
+      "size": 568531775,
+      "smoke": "hello -1 -2 8;make: GNU Make 4.4.1;gmake: GNU Make 4.4.1;cmake: cmake version 4.4.5;git: git version 2.55.0;python3: Python 3.14.10;clang: Debian clang version 21.1.8 (14);llvm-config: 21.1.8;ld.lld: Debian LLD 21.1.8 (compatible with GNU linkers);ccache: ccache version 4.14.2;",
+      "use": "dev-images run debian-sid-amd64 [cmd]",
+      "version": "sid"
+    },
+    "debian-sid-i386": {
+      "arch": "i386",
+      "base": "i386/debian@sha256:25d59b946e9d9d093b6f1a57edcf5bf5081730157df16628c0518fc550f94607",
+      "built": "2026-11-04",
+      "file": "dev-debian-sid-i386.tar.gz",
+      "kind": "container",
+      "os": "debian",
+      "packages": "packages/debian.txt",
+      "platform": "linux/386",
+      "sha256": "e19ebaca772724e6295ce150675522c53a98a4856eb63f672f302b752e316b44",
+      "size": 589240220,
+      "smoke": "hello -1 -2 4;make: GNU Make 4.4.1;gmake: GNU Make 4.4.1;cmake: cmake version 4.4.5;git: git version 2.55.0;python3: Python 3.14.10;clang: Debian clang version 21.1.8 (14);llvm-config: 21.1.8;ld.lld: Debian LLD 21.1.8 (compatible with GNU linkers);ccache: ccache version 4.14.2;",
+      "use": "dev-images run debian-sid-i386 [cmd]",
+      "version": "sid"
+    },
+    "debian-sid-s390x": {
+      "arch": "s390x",
+      "base": "debian@sha256:46e441d513e81eb6c04119061b4abe68a5bae6fa55fd42bf39147e7d2a548bf5",
+      "built": "2026-11-04",
+      "file": "dev-debian-sid-s390x.tar.gz",
+      "kind": "container",
+      "os": "debian",
+      "packages": "packages/debian.txt",
+      "platform": "linux/s390x",
+      "sha256": "26a050347b181d55cd3c4c3570a656fe9837859131986afbd4fac5dda51a638d",
+      "size": 532716487,
+      "smoke": "hello -1 -2 8;make: GNU Make 4.4.1;gmake: GNU Make 4.4.1;cmake: cmake version 4.4.5;git: git version 2.55.0;python3: Python 3.14.10;clang: Debian clang version 21.1.8 (14);llvm-config: 21.1.8;ld.lld: Debian LLD 21.1.8 (compatible with GNU linkers);ccache: ccache version 4.14.2;",
+      "use": "dev-images run debian-sid-s390x [cmd]",
+      "version": "sid"
+    }
+  }
+}

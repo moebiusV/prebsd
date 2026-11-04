@@ -1,0 +1,209 @@
+#!/bin/sh
+# dev-images COMMAND [NAME] [ARGS]: reusable development environments (see README.md).
+#   list | build NAME | save NAME | load NAME | verify | run NAME [CMD...] | ssh NAME [CMD...] | stop NAME
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/.." && pwd)
+out=$root/mirror/dev
+manifest=$here/MANIFEST.json
+cpus=${DEV_CPUS:-0-4,6-10}
+die() { echo "dev-images: $*" >&2; exit 1; }
+mf() { python3 -I "$here/manifest.py" "$manifest" "$@"; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+
+# the table row of NAME sets kind family version arch base platform
+row() {
+    set -- $(grep "^$1[[:space:]]" "$here/images.conf") || true
+    [ $# -ge 7 ] || die "unknown image: $name (dev-images list)"
+    kind=$2 family=$3 version=$4 arch=$5 base=$6 platform=$7
+}
+file() { if [ "$kind" = container ]; then echo "$out/dev-$name.tar.gz"; else echo "$out/dev-$name.qcow2"; fi; }
+sums() { ( cd "$out"; { grep -vF "  dev-$name." SHA256SUMS 2>/dev/null || true; sha256sum "$(basename "$(file)")"; } | sort -k2 > SHA256SUMS.new; mv SHA256SUMS.new SHA256SUMS ); }
+
+c_build() {
+    docker ps -a --format '{{.Names}}' | grep -qx "dev-build-$name" && die "dev-build-$name exists: docker rm -f it"
+    docker run --name "dev-build-$name" --platform "$platform" --cpuset-cpus "$cpus" \
+        -v "$here/packages:/packages:ro" -v "$here/guest:/guest:ro" "$base" sh "/guest/install-$family.sh" "$arch"
+    docker commit --change 'WORKDIR /work' --change 'CMD ["/bin/sh"]' "dev-build-$name" "dev-$name:latest" >/dev/null
+    docker rm "dev-build-$name" >/dev/null
+    smoke=$(docker run --rm --platform "$platform" --cpuset-cpus "$cpus" -v "$here/guest:/guest:ro" "dev-$name:latest" sh /guest/smoke.sh) || die "smoke test failed:
+$smoke"
+    echo "$smoke"
+    mf set "$name" os="$family" version="$version" arch="$arch" kind=container base="$base" platform="$platform" \
+        packages="packages/$family.txt" built="$(date -u +%Y-%m-%d)" \
+        smoke="$(echo "$smoke" | tr '\n' ';')" use="dev-images run $name [cmd]"
+}
+c_save() {
+    docker image inspect "dev-$name:latest" >/dev/null 2>&1 || die "no image dev-$name: build or load it"
+    mkdir -p "$out"
+    docker save --platform "$platform" "dev-$name:latest" | gzip -n > "$out/dev-$name.tar.gz.part"
+    mv "$out/dev-$name.tar.gz.part" "$(file)"
+    sums
+    mf set "$name" file="dev-$name.tar.gz" size="$(wc -c < "$(file)")" sha256="$(sha "$(file)")"
+}
+c_load() { gzip -dc "$(file)" | docker load; }
+c_run() {
+    [ $# -gt 0 ] || set -- sh
+    t=-i; [ -t 0 ] && t=-it
+    docker run --rm $t --platform "$platform" -v "$PWD":/work -w /work "dev-$name:latest" "$@"
+}
+
+# ---- virtual machines: QEMU with KVM in an alpine container (only docker and /dev/kvm are needed on the host)
+vmmem=${DEV_VM_MEM:-5G}
+sopts="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=30 -o ServerAliveInterval=30"
+vmsetup() {
+    vmdir=$out/work/vm-$name ctr=dev-vm-$name
+    case $family in freebsd) port=2224 boot=bios auth=pass;; openbsd) port=2222 boot=uefi auth=pass;; netbsd) port=2223 boot=scsi auth=none;; esac
+    [ $arch = i386 ] && port=$((port + 10))
+    return 0
+}
+vmx() { docker exec -i "$ctr" "$@"; }
+# vmssh USER CMD...: a command on the guest (a password of runner, or none on NetBSD's runner)
+vmssh() {
+    u=$1; shift
+    if [ $auth = pass ] || [ $u = root ]; then
+        vmx sshpass -p runner ssh $sopts -o PubkeyAuthentication=no -p $port $u@127.0.0.1 "$@"
+    else
+        vmx ssh $sopts -o PreferredAuthentications=none -p $port $u@127.0.0.1 "$@"
+    fi
+}
+vmup() { vmssh runner uname -s </dev/null 2>/dev/null | grep -qi bsd; }
+qalive() { vmx sh -c 'ps -o stat=,args= | grep "[q]emu-system" | grep -v "^Z"' </dev/null >/dev/null 2>&1; }
+vmrunning() { docker ps --format '{{.Names}}' | grep -qx "$ctr" && qalive; }
+# vmboot DISK FORMAT: a fresh overlay on DISK (a path as the container sees it: /mirror/... or /vm/...), started, ssh answering
+vmboot() {
+    other=$(docker ps --format '{{.Names}}' | grep '^dev-' | grep -vx "$ctr" || true)
+    [ -z "$other" ] || die "another dev container is running ($other): one at a time"
+    docker rm -f "$ctr" >/dev/null 2>&1 || true
+    mkdir -p "$vmdir"
+    docker run -d --init --name "$ctr" --device /dev/kvm --cpuset-cpus "$cpus" --memory 9g \
+        -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" -v "$here:/tools:ro" alpine:edge sleep infinity >/dev/null
+    vmx sh -c 'apk add --no-cache qemu-system-x86_64 qemu-img openssh-client sshpass socat >/dev/null 2>&1' || die "cannot install qemu in the container"
+    vmx sh -c "rm -f /vm/work.qcow2 /vm/vars.fd /vm/*.sock /vm/console.log; qemu-img create -q -f qcow2 -b $1 -F $2 /vm/work.qcow2 40G"
+    q="qemu-system-x86_64 -enable-kvm -cpu host -m $vmmem -smp 4 -machine pc -display none"
+    q="$q -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off"
+    case $boot in
+    uefi) vmx cp /usr/share/qemu/edk2-i386-vars.fd /vm/vars.fd
+          q="$q -drive if=pflash,format=raw,readonly=on,file=/usr/share/qemu/edk2-x86_64-code.fd -drive if=pflash,format=raw,file=/vm/vars.fd -drive file=/vm/work.qcow2,if=virtio" ;;
+    bios) q="$q -drive file=/vm/work.qcow2,if=virtio" ;;
+    scsi) q="$q -device virtio-scsi-pci -device scsi-hd,drive=drive0,bootindex=0 -drive if=none,file=/vm/work.qcow2,id=drive0,format=qcow2" ;;
+    esac
+    q="$q -netdev user,id=n0,hostfwd=tcp::$port-:22 -device virtio-net-pci,netdev=n0 >/vm/qemu.log 2>&1 &"
+    vmx sh -c "$q"
+    if [ $family = openbsd ] && [ $arch = amd64 ]; then
+        # the image's network card comes up with no carrier: log in on the console and bring the interface up again
+        i=0; while ! vmx grep -q 'starting local daemons' /vm/console.log 2>/dev/null; do i=$((i+1)); [ $i -gt 90 ] && die "no boot"; sleep 5; done
+        sleep 25
+        python3 -I "$here/type.py" root runner 'ifconfig vio0 down; ifconfig vio0 up; sleep 3; dhcpleasectl vio0' | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null
+    fi
+    i=0; until vmup; do i=$((i+1)); [ $i -gt 90 ] && die "no ssh to $name"; sleep 5; done
+}
+# vmhalt: shut down from inside, wait for QEMU to exit, stop the container
+vmhalt() {
+    if vmrunning; then
+        if [ $family = netbsd ]; then vmssh root '/sbin/shutdown -p now' </dev/null >/dev/null 2>&1 || true
+        else vmssh runner 'sudo shutdown -p now' </dev/null >/dev/null 2>&1 || true; fi
+        i=0; while qalive; do i=$((i+1)); [ $i -gt 60 ] && die "$name did not halt"; sleep 5; done
+    fi
+    docker rm -f "$ctr" >/dev/null 2>&1 || true
+}
+pkglist() { sed -e 's/#.*//' "$here/packages/$family.txt" $( [ -f "$here/packages/$family.$arch.txt" ] && echo "$here/packages/$family.$arch.txt" ) | tr -s ' \n' ' '; }
+vmenv() {
+    case $family in
+    netbsd) echo "PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$arch/11.0/All PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/sbin:/sbin:/usr/bin:/bin" ;;
+    freebsd) echo "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin:/usr/bin:/bin" ;;
+    *) echo "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin:/usr/bin:/bin" ;;
+    esac
+}
+vmroot() { if [ $family = netbsd ]; then vmssh root "$@"; else vmssh runner sudo "$@"; fi; }
+vmsmoke() { vmssh runner "env $(vmenv) sh -s" < "$here/guest/smoke.sh"; }
+
+v_build() {
+    vmsetup; row "$name"; set -- $(grep "^$name[[:space:]]" "$here/images.conf"); base=$6
+    case $base in
+    install:*) die "$name: the installer route is dev/install-$family-$arch (see README)" ;;
+    esac
+    rm -rf "$vmdir"; mkdir -p "$vmdir"
+    disk=/mirror/$base fmt=qcow2
+    if [ $family = netbsd ]; then       # the image is a tar.zst with a raw disk
+        docker run --rm -v "$vmdir:/d" -v "$root/mirror:/mirror:ro" alpine:edge sh -c "apk add --no-cache zstd tar >/dev/null 2>&1; mkdir -p /d/base && cd /d/base && zstd -d -c /mirror/$base | tar -xf -"
+        disk=/vm/base/disk.img fmt=raw
+    fi
+    vmboot "$disk" "$fmt"
+    out_=$(vmroot env $(vmenv) sh -s $family $(pkglist) < "$here/guest/install-bsd.sh") || true
+    echo "$out_" | tail -n 3
+    missing=$(echo "$out_" | sed -n 's/^MISSING://p')
+    echo "$missing" > "$vmdir/missing"
+    vmhalt
+    vmx_flatten
+}
+vmx_flatten() {
+    docker run --rm -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" alpine:edge sh -c \
+        'apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c /vm/work.qcow2 /vm/flat.qcow2 && qemu-img info /vm/flat.qcow2 | grep -c backing'' || true' | grep -qx 0 || die "flat image has a backing file"
+    rm -rf "$vmdir/base" "$vmdir/work.qcow2"
+    echo "flattened: $vmdir/flat.qcow2 ($(wc -c < "$vmdir/flat.qcow2") bytes); dev-images save $name checks it and stores it"
+}
+v_save() {
+    vmsetup; row "$name"; [ -f "$vmdir/flat.qcow2" ] || die "nothing built: dev-images build $name"
+    vmboot /vm/flat.qcow2 qcow2
+    smoke=$(vmsmoke) || { vmhalt; die "smoke test failed:
+$smoke"; }
+    vmhalt
+    echo "$smoke"
+    mkdir -p "$out"; mv "$vmdir/flat.qcow2" "$(file).part"; mv "$(file).part" "$(file)"
+    sums
+    set -- $(grep "^$name[[:space:]]" "$here/images.conf")
+    mf set "$name" os="$family" version="$version" arch="$arch" kind=vm base="$6" platform="$platform" \
+        file="dev-$name.qcow2" size="$(wc -c < "$(file)")" sha256="$(sha "$(file)")" packages="packages/$family.txt" \
+        missing="$(cat "$vmdir/missing" 2>/dev/null)" built="$(date -u +%Y-%m-%d)" login="runner/runner (sudo)" \
+        smoke="$(echo "$smoke" | tr '\n' ';')" use="dev-images run $name [cmd]"
+    rm -rf "$vmdir"
+}
+v_load() { vmsetup; [ -f "$(file)" ] || die "$(file) is missing"; ( cd "$out" && grep "  dev-$name\." SHA256SUMS | sha256sum -c - ); }
+v_run() {
+    vmsetup; [ -f "$(file)" ] || die "no image $(file)"
+    started=
+    vmrunning || { vmboot "/mirror/dev/dev-$name.qcow2" qcow2; started=1; }
+    [ $# -gt 0 ] || set -- sh
+    st=0
+    if [ -n "${DEV_SYNC:-}" ]; then       # DEV_SYNC=1: copy the working directory in, and the results back
+        tar -cf - . | vmssh runner 'rm -rf work && mkdir work && tar -xf - -C work'
+        vmssh runner "cd work && env $(vmenv) $*" </dev/null || st=$?
+        vmssh runner 'tar -cf - -C work .' </dev/null | tar -xf - || true
+    else
+        vmssh runner "env $(vmenv) $*" </dev/null || st=$?
+    fi
+    [ -z "$started" ] || vmhalt
+    return $st
+}
+v_ssh() {
+    vmsetup; [ -f "$(file)" ] || die "no image $(file)"
+    vmrunning || vmboot "/mirror/dev/dev-$name.qcow2" qcow2
+    [ $# -gt 0 ] || { vmx sh -c "echo ssh -p $port runner@127.0.0.1 (password runner), from inside container $ctr"; set -- sh; }
+    t=-t; [ -t 0 ] || t=
+    vmssh runner $t "env $(vmenv) $*"
+}
+v_stop() { vmsetup; vmhalt; echo "$name: stopped"; }
+
+cmd=${1:-}; [ $# -gt 0 ] && shift
+case $cmd in
+list)
+    printf '%-20s %-9s %-7s %-6s %s\n' NAME KIND VERSION ARCH STATE
+    grep -v '^#' "$here/images.conf" | while read -r n k f v a b p; do
+        name=$n kind=$k
+        st=missing; [ -f "$(file)" ] && st=saved
+        if [ $k = container ] && docker image inspect "dev-$n:latest" >/dev/null 2>&1; then st="$st,loaded"; fi
+        printf '%-20s %-9s %-7s %-6s %s\n' "$n" "$k" "$v" "$a" "$st"
+    done ;;
+verify)
+    [ -f "$out/SHA256SUMS" ] || die "no $out/SHA256SUMS"
+    ( cd "$out" && sha256sum -c SHA256SUMS ) ;;
+build|save|load|run|ssh|stop)
+    name=${1:-}; [ -n "$name" ] || die "usage: dev-images $cmd NAME"; shift
+    row "$name"
+    case $kind in
+    container) case $cmd in ssh|stop) die "$name is a container: use run";; esac; c_${cmd} "$@" ;;
+    vm) v_${cmd} "$@" ;;
+    esac ;;
+*) die "usage: dev-images list|build|save|load|verify|run|ssh|stop [NAME] [ARGS]" ;;
+esac
