@@ -1,0 +1,783 @@
+#!/usr/bin/python3 -I
+"""fetch-inputs: keeps on disk every download the dev images need.
+
+  fetch-inputs iso [NAME...]      installer images, checked against the vendor checksum files
+  fetch-inputs rootfs             Alpine minirootfs tarballs
+  fetch-inputs pkgs FAM-ARCH...   package closure of dev/packages/FAMILY.txt (all families if none)
+  fetch-inputs index              rebuild mirror/dev/inputs/INPUTS.json from the per-family manifests
+  fetch-inputs verify             recheck every checksum of every kept file (no network)
+  fetch-inputs families           list the FAMILY-ARCH names
+
+Everything lands under mirror/dev (git-ignored). Index files are saved as fetched
+(their sha256 is recorded); package files are checked against the index values.
+"""
+import base64, collections, fnmatch, gzip, hashlib, io, json, lzma, os, re, subprocess, sys, tarfile, time, zlib
+from urllib.parse import quote
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+MIR = os.path.join(ROOT, "mirror", "dev")
+ISO = os.path.join(MIR, "iso")
+INP = os.path.join(MIR, "inputs")
+PKGLISTS = os.path.join(ROOT, "dev", "packages")
+
+
+def sha(path, algo="sha256"):
+    h = hashlib.new(algo)
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def curl(pairs, retries=5, parallel=3):
+    """pairs: [(url, dest)]. Resumable, at most 3 transfers at a time."""
+    pairs = [(u, d) for u, d in pairs]
+    if not pairs:
+        return
+    os.makedirs(os.path.join(MIR, "work", "prep"), exist_ok=True)
+    cfg = os.path.join(MIR, "work", "prep", "curl.cfg")
+    with open(cfg, "w") as f:
+        for u, d in pairs:
+            os.makedirs(os.path.dirname(d), exist_ok=True)
+            f.write('url = "%s"\noutput = "%s"\n' % (u, d))
+    r = subprocess.run(["curl", "-fSL", "-C", "-", "--retry", str(retries), "--parallel", "--parallel-max", str(parallel),
+                        "--create-dirs", "-s", "-S", "-K", cfg])
+    if r.returncode:
+        print("curl exit %d (some files may be missing; rerun to resume)" % r.returncode, file=sys.stderr)
+
+
+def get(url, dest):
+    curl([(url, dest)])
+    if not os.path.exists(dest):
+        raise SystemExit("cannot fetch " + url)
+    return dest
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def readlist(family, arch=None):
+    out = []
+    names = [family + ".txt"] + ([family + "." + arch + ".txt"] if arch else [])
+    for n in names:
+        p = os.path.join(PKGLISTS, n)
+        if os.path.exists(p):
+            for line in open(p):
+                out += line.split("#")[0].split()
+    return out
+
+
+# ---------------------------------------------------------------- signify (OpenBSD)
+def signify_verify(pubfile, sigfile, msgfile=None):
+    """Ed25519 check of a signify signature; msgfile None: the message follows the signature in sigfile."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    pub = base64.b64decode(open(pubfile).read().split("\n")[1])
+    raw = open(sigfile, "rb").read()
+    lines = raw.split(b"\n", 2)
+    sig = base64.b64decode(lines[1])
+    msg = open(msgfile, "rb").read() if msgfile else lines[2]
+    if pub[2:10] != sig[2:10]:
+        return False
+    try:
+        Ed25519PublicKey.from_public_bytes(pub[10:]).verify(sig[10:], msg)
+        return True
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------- installer images
+OB = "https://cdn.openbsd.org/pub/OpenBSD/8.0/"
+NB = "https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/images/"
+FB = "https://download.freebsd.org/releases/amd64/amd64/ISO-IMAGES/15.0/"
+# name: (file, url, checksum file, algo, name inside the checksum file, extra files [(url, dest)])
+ISOS = {
+    "openbsd-i386": ("cd80-i386.iso", OB + "i386/install80.iso", "SHA256.openbsd-8.0-i386", "sha256", "install80.iso",
+                     [(OB + "i386/SHA256", "SHA256.openbsd-8.0-i386"), (OB + "i386/SHA256.sig", "SHA256.sig.openbsd-8.0-i386")]),
+    "openbsd-amd64": ("cd80-amd64.iso", OB + "amd64/install80.iso", "SHA256.openbsd-8.0-amd64", "sha256", "install80.iso",
+                      [(OB + "amd64/SHA256", "SHA256.openbsd-8.0-amd64"), (OB + "amd64/SHA256.sig", "SHA256.sig.openbsd-8.0-amd64")]),
+    "netbsd-i386": ("NetBSD-11.0-i386-install.img.gz", NB + "NetBSD-11.0-i386-install.img.gz", "SHA512", "sha512",
+                    "NetBSD-11.0-i386-install.img.gz", [(NB + "SHA512", "SHA512"), (NB + "MD5", "NetBSD.MD5")]),
+    "netbsd-amd64": ("NetBSD-11.0-amd64-install.img.gz", NB + "NetBSD-11.0-amd64-install.img.gz", "SHA512", "sha512",
+                     "NetBSD-11.0-amd64-install.img.gz", [(NB + "SHA512", "SHA512"), (NB + "MD5", "NetBSD.MD5")]),
+    "freebsd-amd64": ("FreeBSD-15.0-RELEASE-amd64-dvd1.iso", FB + "FreeBSD-15.0-RELEASE-amd64-dvd1.iso",
+                      "CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64", "sha256", "FreeBSD-15.0-RELEASE-amd64-dvd1.iso",
+                      [(FB + "CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64", "CHECKSUM.SHA256-FreeBSD-15.0-RELEASE-amd64"),
+                       (FB + "CHECKSUM.SHA512-FreeBSD-15.0-RELEASE-amd64", "CHECKSUM.SHA512-FreeBSD-15.0-RELEASE-amd64")]),
+}
+READY = {"openbsd-i386": "cd80-i386.READY", "openbsd-amd64": "cd80-amd64.READY", "netbsd-i386": "NetBSD-11.0-i386-install.READY",
+         "netbsd-amd64": "NetBSD-11.0-amd64-install.READY", "freebsd-amd64": "FreeBSD-15.0-RELEASE-amd64-dvd1.READY"}
+
+
+def vendor_hash(cfile, algo, name):
+    for line in open(os.path.join(ISO, cfile)):
+        m = re.match(r"%s \((.*)\) = ([0-9a-f]+)" % algo.upper(), line.strip())
+        if m and m.group(1) == name:
+            return m.group(2)
+
+
+def check_iso(key):
+    f, url, cfile, algo, vname, extra = ISOS[key]
+    p = os.path.join(ISO, f)
+    if not os.path.exists(p):
+        return False, "missing"
+    want = vendor_hash(cfile, algo, vname)
+    got = sha(p, algo)
+    if want != got:
+        return False, "%s mismatch: want %s got %s" % (algo, want, got)
+    note = algo + " matches " + cfile
+    if key.startswith("openbsd"):
+        arch = key.split("-")[1]
+        pub = os.path.join(ISO, "openbsd-80-base.pub")
+        if os.path.exists(pub):
+            ok = signify_verify(pub, os.path.join(ISO, "SHA256.sig.openbsd-8.0-" + arch))
+            note += "; signify " + ("verified" if ok else "FAILED")
+            if not ok:
+                return False, note
+    return True, note
+
+
+def cmd_iso(names):
+    names = names or list(ISOS)
+    for k in names:
+        f, url, cfile, algo, vname, extra = ISOS[k]
+        curl([(u, os.path.join(ISO, d)) for u, d in extra])
+    if any(k.startswith("openbsd") for k in names):
+        get("https://ftp.openbsd.org/pub/OpenBSD/8.0/openbsd-80-base.pub", os.path.join(ISO, "openbsd-80-base.pub"))
+    curl([(ISOS[k][1], os.path.join(ISO, ISOS[k][0])) for k in names])
+    for k in names:
+        ok, note = check_iso(k)
+        print(k, "OK" if ok else "FAIL", note)
+        if ok:
+            f = ISOS[k][0]
+            h = sha(os.path.join(ISO, f), ISOS[k][3])
+            with open(os.path.join(ISO, READY[k]), "w") as r:
+                r.write("%s %s  %s\n%s\n%s\n" % (ISOS[k][3], h, f, now(), note))
+
+
+# ---------------------------------------------------------------- generic closure bookkeeping
+def famdir(fam, arch):
+    return os.path.join(INP, "%s-%s" % (fam, arch))
+
+
+def write_manifest(fam, arch, release, indexes, files, unresolved, notes, extra=None):
+    d = famdir(fam, arch)
+    m = {"family": fam, "arch": arch, "release": release, "date": now(), "indexes": indexes, "roots": None,
+         "files": sorted(files, key=lambda x: x["path"]), "total_bytes": sum(x["size"] for x in files),
+         "unresolved": unresolved, "notes": notes}
+    if extra:
+        m.update(extra)
+    with open(os.path.join(d, "MANIFEST.json"), "w") as f:
+        json.dump(m, f, indent=1)
+    print("%s-%s: %d files, %.1f MB, %d unresolved" % (fam, arch, len(files), m["total_bytes"] / 1e6, len(unresolved)))
+    cmd_index()
+
+
+def fetch_files(d, items):
+    """items: dicts with url, path (relative to d), size, sha256 (maybe None). Downloads missing/incomplete, checks."""
+    todo = []
+    for it in items:
+        p = os.path.join(d, it["path"])
+        if not (os.path.exists(p) and os.path.getsize(p) == it["size"]):
+            todo.append((it["url"], p))
+    curl(todo)
+    bad = []
+    for it in items:
+        p = os.path.join(d, it["path"])
+        if not os.path.exists(p) or os.path.getsize(p) != it["size"]:
+            bad.append(it["path"] + " (size)")
+            continue
+        h = sha(p)
+        if it.get("sha256") and it["sha256"] != h:
+            bad.append(it["path"] + " (sha256)")
+        it["sha256"] = h
+        it["sha256_source"] = it.get("sha256_source") or ("index" if it.get("sha256_from_index") else "computed")
+    if bad:
+        raise SystemExit("bad files: " + ", ".join(bad[:20]))
+
+
+def index_entry(url, path):
+    return {"url": url, "file": os.path.relpath(path, INP), "sha256": sha(path), "size": os.path.getsize(path)}
+
+
+# ---------------------------------------------------------------- Alpine
+ALP = "https://dl-cdn.alpinelinux.org/alpine/edge/"
+
+
+def parse_apkindex(path):
+    with tarfile.open(path, "r:gz") as t:
+        data = t.extractfile("APKINDEX").read().decode("utf-8", "replace")
+    pk = []
+    for blk in data.split("\n\n"):
+        r = {}
+        for line in blk.split("\n"):
+            if len(line) > 2 and line[1] == ":":
+                r[line[0]] = line[2:]
+        if "P" in r:
+            pk.append(r)
+    return pk
+
+
+def alpine(arch):
+    fam = "alpine"
+    d = famdir(fam, arch)
+    idx = []
+    pk = []
+    for repo in ("main", "community"):
+        u = "%s%s/%s/APKINDEX.tar.gz" % (ALP, repo, arch)
+        p = os.path.join(d, repo, arch, "APKINDEX.tar.gz")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        if os.path.exists(p):
+            os.remove(p)   # always the index of the day
+        get(u, p)
+        idx.append(index_entry(u, p))
+        for r in parse_apkindex(p):
+            r["repo"] = repo
+            pk.append(r)
+    byname = {}
+    prov = collections.defaultdict(list)
+    for r in pk:
+        byname.setdefault(r["P"], r)
+        prov[r["P"]].append(r)
+        for x in r.get("p", "").split():
+            prov[re.split(r"[=<>~]", x)[0]].append(r)
+
+    def pick(name, chosen):
+        c = prov.get(name, [])
+        if not c:
+            return None
+        for r in c:
+            if r["P"] in chosen:
+                return r
+        return sorted(c, key=lambda r: (-int(r.get("k", "0")), r["repo"] != "main", r["P"]))[0]
+
+    roots = readlist(fam, arch if arch != "x86_64" else None)
+    chosen, unresolved, todo = {}, [], list(roots)
+    while todo:
+        n = todo.pop(0)
+        r = pick(n, chosen)
+        if not r:
+            unresolved.append({"name": n, "reason": "no package or provider in main/community"})
+            continue
+        if r["P"] in chosen:
+            continue
+        chosen[r["P"]] = r
+        for dep in r.get("D", "").split():
+            if dep.startswith("!"):
+                continue
+            todo.append(re.split(r"[=<>~]", dep)[0])
+    items = []
+    for r in chosen.values():
+        items.append({"name": r["P"], "version": r["V"], "size": int(r["S"]), "sha256": None,
+                      "url": "%s%s/%s/%s-%s.apk" % (ALP, r["repo"], arch, r["P"], r["V"]),
+                      "path": "%s/%s/%s-%s.apk" % (r["repo"], arch, r["P"], r["V"]), "upstream_C": r["C"]})
+    fetch_files(d, items)
+    write_manifest(fam, arch, "edge", idx, items, unresolved,
+                   "Layout main/ARCH and community/ARCH with the upstream APKINDEX.tar.gz of each (signed by Alpine, "
+                   "lists more packages than are kept). apk add --repository DIR/main --repository DIR/community "
+                   "verifies the index with Alpine's keys in /etc/apk/keys (present in the minirootfs); packages the "
+                   "index lists but the directory lacks are never needed for the closure. "
+                   "upstream_C is the Q1 SHA-1 of the control segment; the sha256 is computed locally.",
+                   {"roots": roots})
+
+
+def alpine_check_c(path, c):
+    """The control segment of an .apk is the second gzip stream; Q1 = base64 sha1 of that stream."""
+    data = open(path, "rb").read()
+    pos, streams = 0, []
+    while pos < len(data):
+        dco = zlib.decompressobj(31)
+        try:
+            dco.decompress(data[pos:])
+        except zlib.error:
+            break
+        used = len(data) - pos - len(dco.unused_data)
+        streams.append(data[pos:pos + used])
+        pos += used
+        if len(streams) >= 3 or not dco.eof:
+            break
+    want = c[2:]
+    return any(base64.b64encode(hashlib.sha1(s).digest()).decode() == want for s in streams[:2])
+
+
+def alpine_rootfs():
+    base = ALP + "releases/"
+    for arch in ("x86", "x86_64"):
+        d = os.path.join(INP, "alpine-minirootfs-" + arch)
+        os.makedirs(d, exist_ok=True)
+        yml = os.path.join(d, "latest-releases.yaml")
+        if os.path.exists(yml):
+            os.remove(yml)
+        get("%s%s/latest-releases.yaml" % (base, arch), yml)
+        txt = open(yml).read()
+        m = re.search(r"flavor: alpine-minirootfs.*?file: (\S+).*?sha256: (\S+)", txt, re.S)
+        if not m:
+            raise SystemExit("no minirootfs in " + yml)
+        f, h = m.groups()
+        p = os.path.join(d, f)
+        get("%s%s/%s" % (base, arch, f), p)
+        get("%s%s/%s.sha256" % (base, arch, f), p + ".sha256")
+        if sha(p) != h or p and h not in open(p + ".sha256").read():
+            raise SystemExit("minirootfs checksum mismatch " + f)
+        man = {"family": "alpine-minirootfs", "arch": arch, "release": "edge", "date": now(), "indexes":
+               [index_entry("%s%s/latest-releases.yaml" % (base, arch), yml)],
+               "files": [{"name": f, "version": re.search(r"-(\d[\d.]*)-", f).group(1), "size": os.path.getsize(p),
+                          "sha256": h, "sha256_source": "latest-releases.yaml and .sha256 file", "path": f,
+                          "url": "%s%s/%s" % (base, arch, f)}], "unresolved": [], "notes": ""}
+        man["total_bytes"] = man["files"][0]["size"]
+        json.dump(man, open(os.path.join(d, "MANIFEST.json"), "w"), indent=1)
+        print("rootfs", arch, f, "OK")
+    cmd_index()
+
+
+# ---------------------------------------------------------------- Debian
+DEB_RANK = {"required": 0, "important": 1, "standard": 2, "optional": 3, "extra": 4}
+
+
+def parse_deb_index(path):
+    data = lzma.open(path).read().decode("utf-8", "replace")
+    out = []
+    for blk in data.split("\n\n"):
+        r, key = {}, None
+        for line in blk.split("\n"):
+            if line.startswith((" ", "\t")):
+                if key:
+                    r[key] += "\n" + line
+            elif ":" in line:
+                key, v = line.split(":", 1)
+                r[key] = v.strip()
+        if "Package" in r:
+            r["_raw"] = blk
+            out.append(r)
+    return out
+
+
+def debian(arch, base, suite, label):
+    fam = "debian"
+    d = famdir(fam, arch)
+    updir = os.path.join(d, "upstream")
+    files = [("dists/%s/main/binary-%s/Packages.xz" % (suite, arch)), "dists/%s/Release" % suite,
+             "dists/%s/InRelease" % suite, "dists/%s/Release.gpg" % suite]
+    for f in files:
+        p = os.path.join(updir, f)
+        if os.path.exists(p):
+            os.remove(p)
+    curl([(base + f, os.path.join(updir, f)) for f in files])
+    pxz = os.path.join(updir, files[0])
+    idx = [index_entry(base + files[0], pxz)] + [index_entry(base + f, os.path.join(updir, f)) for f in files[1:]
+                                                  if os.path.exists(os.path.join(updir, f))]
+    pk = parse_deb_index(pxz)
+    byname = {r["Package"]: r for r in pk}
+    prov = collections.defaultdict(list)
+    for r in pk:
+        for x in r.get("Provides", "").split(","):
+            x = x.strip().split("(")[0].split(":")[0].strip()
+            if x:
+                prov[x].append(r)
+    roots = readlist("debian", arch if arch == "i386" else None)
+    chosen, unresolved = {}, []
+
+    def clean(a):
+        return re.sub(r"\(.*?\)|\[.*?\]|<.*?>", "", a).strip().split(":")[0].strip()
+
+    def choose(alts):
+        names = [clean(a) for a in alts if clean(a)]
+        for n in names:
+            if n in chosen:
+                return n
+            for p in chosen.values():
+                if n in [x.strip().split("(")[0].split(":")[0].strip() for x in p.get("Provides", "").split(",")]:
+                    return p["Package"]
+        for n in names:
+            if n in byname:
+                return n
+            if prov.get(n):
+                return sorted(prov[n], key=lambda r: (DEB_RANK.get(r.get("Priority"), 5), r["Package"]))[0]["Package"]
+        return None
+
+    todo = [(n, "root") for n in roots]
+    for r in pk:
+        if r.get("Essential") == "yes" or r.get("Priority") == "required":
+            todo.append((r["Package"], "essential/required (a bootstrap of the base is possible from this set)"))
+    while todo:
+        n0, why = todo.pop(0)
+        n = choose([n0])
+        if n is None:
+            unresolved.append({"name": n0, "needed_by": why, "reason": "not in %s main binary-%s" % (suite, arch)})
+            continue
+        if n in chosen:
+            continue
+        r = byname[n]
+        chosen[n] = r
+        for fld in ("Pre-Depends", "Depends"):
+            for dep in r.get(fld, "").split(","):
+                alts = [a for a in dep.split("|") if a.strip()]
+                if not alts:
+                    continue
+                c = choose(alts)
+                if c is None:
+                    unresolved.append({"name": dep.strip(), "needed_by": n, "reason": "no alternative available"})
+                else:
+                    todo.append((c, n))
+    # roots that were named but unknown
+    items = []
+    for n, r in sorted(chosen.items()):
+        items.append({"name": n, "version": r["Version"], "size": int(r["Size"]), "sha256": r["SHA256"], "sha256_from_index": True,
+                      "sha256_source": "Packages", "url": base + r["Filename"], "path": r["Filename"]})
+    fetch_files(d, items)
+    # local repository index of exactly the kept packages
+    pdir = os.path.join(d, "dists", suite, "main", "binary-" + arch)
+    os.makedirs(pdir, exist_ok=True)
+    text = "\n\n".join(chosen[n]["_raw"].strip("\n") for n in sorted(chosen)) + "\n"
+    open(os.path.join(pdir, "Packages"), "w").write(text)
+    with gzip.open(os.path.join(pdir, "Packages.gz"), "wb", 9) as g:
+        g.write(text.encode())
+    with lzma.open(os.path.join(pdir, "Packages.xz"), "wb") as g:
+        g.write(text.encode())
+    rel = ["Origin: prebsd local mirror", "Label: prebsd", "Suite: %s" % suite, "Codename: %s" % suite,
+           "Date: " + time.strftime("%a, %d %b %Y %H:%M:%S UTC", time.gmtime()), "Architectures: " + arch,
+           "Components: main", "SHA256:"]
+    for f in ("Packages", "Packages.gz", "Packages.xz"):
+        p = os.path.join(pdir, f)
+        rel.append(" %s %d main/binary-%s/%s" % (sha(p), os.path.getsize(p), arch, f))
+    open(os.path.join(d, "dists", suite, "Release"), "w").write("\n".join(rel) + "\n")
+    write_manifest(fam, arch, "sid (%s)" % label, idx, items, unresolved,
+                   "Use as: deb [trusted=yes] file:DIR %s main  (DIR = this directory; the unsigned local Release and "
+                   "Packages list exactly the kept files). The upstream Packages.xz, Release, InRelease and Release.gpg are "
+                   "kept under upstream/ for provenance; upstream signatures cover the full index, not the local subset, "
+                   "so the local repository needs [trusted=yes]. First alternative of each Depends/Pre-Depends is taken "
+                   "(an alternative already chosen wins; a virtual name goes to the best-priority provider); "
+                   "Essential and Priority required packages are included; Recommends and Suggests are not followed "
+                   "(the driver installs with --no-install-recommends)." , {"roots": roots})
+
+
+# ---------------------------------------------------------------- FreeBSD
+def freebsd(arch):
+    base = "https://pkg.freebsd.org/FreeBSD:15:%s/latest/" % arch
+    d = famdir("freebsd", arch)
+    ps = os.path.join(d, "packagesite.pkg")
+    if os.path.exists(ps):
+        os.remove(ps)
+    get(base + "packagesite.pkg", ps)
+    idx = [index_entry(base + "packagesite.pkg", ps)]
+
+    y = subprocess.run(["tar", "-xOf", ps, "packagesite.yaml"], capture_output=True, check=True).stdout.decode()
+    pk = [json.loads(l) for l in y.split("\n") if l.strip()]
+    byname = {r["name"]: r for r in pk}
+    roots = readlist("freebsd", arch if False else None)
+    chosen, unresolved, todo = {}, [], list(roots)
+    prov = collections.defaultdict(list)
+    for r in pk:
+        for x in r.get("provides", []) or []:
+            prov[x].append(r)
+    while todo:
+        n = todo.pop(0)
+        if n in chosen:
+            continue
+        r = byname.get(n)
+        if r is None:
+            unresolved.append({"name": n, "reason": "not in packagesite"})
+            continue
+        chosen[n] = r
+        todo += list((r.get("deps") or {}).keys())
+    items = [{"name": n, "version": r["version"], "size": int(r["pkgsize"]), "sha256": None, "pkg_sum": r["sum"], "url": base + r["path"], "path": r["path"]} for n, r in sorted(chosen.items())]
+    fetch_files(d, items)
+    write_manifest("freebsd", arch, "15 (latest)", idx, items, unresolved,
+                   "Layout All/ as upstream, with the upstream packagesite.pkg (lists more packages than are kept) for "
+                   "pkg with a file:// repository: URL: file://DIR, SIGNATURE_TYPE none (the kept index is not signed "
+                   "for the subset). deps from packagesite.yaml are followed completely; shared-library "
+                   "requirements are covered by those deps. The index sum is pkg's own content checksum (blake2, not a file hash): "
+                   "the sha256 is computed locally, the size is checked against pkgsize, and pkg verifies the content "
+                   "checksum at install.", {"roots": roots})
+
+
+# ---------------------------------------------------------------- NetBSD
+def pkgver_key(v):
+    toks = re.findall(r"\d+|[A-Za-z]+", v)
+    out = []
+    for t in toks:
+        if t.isdigit():
+            out.append((1, int(t), ""))
+        elif t == "nb":
+            out.append((1, -0.5, ""))
+        else:
+            out.append((0, 0, t))
+    return out
+
+
+def brace(p):
+    m = re.search(r"\{([^{}]*)\}", p)
+    if not m:
+        return [p]
+    out = []
+    for a in m.group(1).split(","):
+        out += brace(p[:m.start()] + a + p[m.end():])
+    return out
+
+
+def nb_match(pat, pkgname):
+    """pkg_match subset: globs, {a,b}, and >=,>,<=,< ranges."""
+    m = re.match(r"^([^<>]*?)(([<>]=?)(.*))$", pat)
+    if m and not re.search(r"[<>]", m.group(1)):
+        base = m.group(1)
+        ver_ranges = re.findall(r"([<>]=?)([^<>]+)", m.group(2))
+        pb, pv = pkgname.rsplit("-", 1)
+        if not any(fnmatch.fnmatchcase(pb, b) for b in brace(base)):
+            return False
+        for op, v in ver_ranges:
+            a, b = pkgver_key(pv), pkgver_key(v)
+            if not ((op == ">=" and a >= b) or (op == ">" and a > b) or (op == "<=" and a <= b) or (op == "<" and a < b)):
+                return False
+        return True
+    return any(fnmatch.fnmatchcase(pkgname, b) for b in brace(pat))
+
+
+def netbsd(arch):
+    base = "https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/%s/11.0/All/" % arch
+    d = famdir("netbsd", arch)
+    ps = os.path.join(d, "All", "pkg_summary.gz")
+    if os.path.exists(ps):
+        os.remove(ps)
+    get(base + "pkg_summary.gz", ps)
+    idx = [index_entry(base + "pkg_summary.gz", ps)]
+    pk = []
+    for blk in gzip.open(ps).read().decode("utf-8", "replace").split("\n\n"):
+        r = collections.defaultdict(list)
+        for line in blk.split("\n"):
+            if "=" in line:
+                k, v = line.split("=", 1)
+                r[k].append(v)
+        if "PKGNAME" in r:
+            r["_raw"] = blk
+            pk.append(r)
+    names = {r["PKGNAME"][0]: r for r in pk}
+
+    def best(cands):
+        return max(cands, key=lambda r: pkgver_key(r["PKGNAME"][0].rsplit("-", 1)[1])) if cands else None
+
+    roots = readlist("netbsd", None)
+    chosen, unresolved, todo = {}, [], [("base", n, "root") for n in roots]
+    while todo:
+        kind, n, why = todo.pop(0)
+        if kind == "base":
+            if any(c.rsplit("-", 1)[0] == n for c in chosen):
+                continue
+            r = best([x for x in pk if x["PKGNAME"][0].rsplit("-", 1)[0] == n])
+        else:
+            for c in chosen:
+                if nb_match(n, c):
+                    r = None
+                    break
+            else:
+                r = best([x for x in pk if nb_match(n, x["PKGNAME"][0])])
+                if r is None:
+                    unresolved.append({"name": n, "needed_by": why, "reason": "no package matches the dependency pattern"})
+                    continue
+            if r is None:
+                continue
+        if r is None:
+            unresolved.append({"name": n, "needed_by": why, "reason": "no such package in pkg_summary"})
+            continue
+        pn = r["PKGNAME"][0]
+        if pn in chosen:
+            continue
+        chosen[pn] = r
+        for dep in r.get("DEPENDS", []):
+            todo.append(("pat", dep, pn))
+    items = [{"name": pn.rsplit("-", 1)[0], "version": pn.rsplit("-", 1)[1], "size": int(r["FILE_SIZE"][0]), "sha256": None,
+              "url": base + r["FILE_NAME"][0], "path": "All/" + r["FILE_NAME"][0]} for pn, r in sorted(chosen.items())]
+    fetch_files(d, items)
+    sub = os.path.join(d, "All", "pkg_summary.local.gz")
+    with gzip.open(sub, "wb") as g:
+        g.write(("\n\n".join(chosen[n]["_raw"].strip("\n") for n in sorted(chosen)) + "\n\n").encode())
+    write_manifest("netbsd", arch, "11.0", idx, items, unresolved,
+                   "PKG_PATH=DIR/All pkg_add NAME works on the directory as is (pkg_add reads the file names). "
+                   "All/pkg_summary.gz is the upstream summary (lists more than is kept); All/pkg_summary.local.gz "
+                   "lists exactly the kept files (for pkgin). The upstream index carries no file hashes: sha256 is "
+                   "computed locally and the size is checked against FILE_SIZE. DEPENDS patterns are matched by a "
+                   "pkg_match subset (globs, braces, version ranges); the highest matching version is taken.",
+                   {"roots": roots})
+
+
+# ---------------------------------------------------------------- OpenBSD
+def openbsd(arch):
+    base = "https://cdn.openbsd.org/pub/OpenBSD/8.0/packages/%s/" % arch
+    d = famdir("openbsd", arch)
+    ix = os.path.join(d, "index.txt")
+    for f in ("index.txt", "SHA256", "SHA256.sig"):
+        p = os.path.join(d, f)
+        if os.path.exists(p):
+            os.remove(p)
+        get(base + f, p)
+    pub = os.path.join(ISO, "openbsd-80-pkg.pub")
+    if not os.path.exists(pub):
+        # the package key is not published on the web: it is in base80.tgz (checked against the signed SHA256)
+        w = os.path.join(MIR, "work", "prep")
+        b = os.path.join(w, "base80.tgz")
+        get(OB + "amd64/base80.tgz", b)
+        if sha(b) != vendor_hash("SHA256.openbsd-8.0-amd64", "sha256", "base80.tgz"):
+            raise SystemExit("base80.tgz does not match the signed SHA256")
+        k = subprocess.run(["tar", "-xzOf", b, "./etc/signify/openbsd-80-pkg.pub"], capture_output=True, check=True).stdout
+        open(pub, "wb").write(k)
+    sigok = signify_verify(pub, os.path.join(d, "SHA256.sig"))
+    idx = [index_entry(base + f, os.path.join(d, f)) for f in ("index.txt", "SHA256", "SHA256.sig")]
+    hashes = {}
+    for line in open(os.path.join(d, "SHA256.sig"), errors="replace"):
+        m = re.match(r"SHA256 \((.*\.tgz)\) = ([0-9a-f]{64})", line.strip())
+        if m:
+            hashes[m.group(1)] = m.group(2)
+    sizes = {}
+    for line in open(ix):
+        f = line.split()
+        if f and f[-1].endswith(".tgz"):
+            sizes[f[-1]] = int(f[4])
+    rx = re.compile(r"^(.+?)-(\d[^-]*)(?:-(.*))?\.tgz$")
+    parsed = {}
+    for fn in sizes:
+        m = rx.match(fn)
+        if m:
+            parsed[fn] = m.groups()   # name, version, flavor
+
+    def find(spec):
+        m = re.match(r"^([^%-]+)(?:%([^-]*))?(?:--(.*))?$", spec)
+        name, branch, flavor = m.group(1), m.group(2), m.group(3) or ""
+        c = [fn for fn, (n, v, fl) in parsed.items() if n == name and (fl or "") == flavor and (not branch or v.startswith(branch))]
+        return max(c, key=lambda fn: pkgver_key(parsed[fn][1])) if c else None
+
+    def find_dep(pkgspec, default):
+        if default + ".tgz" in sizes:
+            return default + ".tgz"
+        m = re.match(r"^(.+?)-([<>].*|\*.*|\d.*|\[.*)$", pkgspec)
+        name = m.group(1) if m else pkgspec
+        pat = pkgspec if "*" in pkgspec or "[" in pkgspec else None
+        c = [fn for fn, (n, v, fl) in parsed.items() if n == name and (not pat or fnmatch.fnmatchcase(fn[:-4], pat + "*"))]
+        return max(c, key=lambda fn: pkgver_key(parsed[fn][1])) if c else None
+
+    roots = readlist("openbsd", None)
+    chosen, unresolved, todo = {}, [], [(r, None) for r in roots]
+    while todo:
+        spec, why = todo.pop(0)
+        fn = find(spec) if why is None else find_dep(*spec)
+        if fn is None and why is None and "--" in spec:
+            fn = find(spec.split("--")[0])
+            if fn:
+                unresolved.append({"name": spec, "reason": "flavor not in index.txt; the flavorless %s is kept instead" % fn})
+        if fn is None:
+            unresolved.append({"name": spec if why is None else spec[0], "needed_by": why, "reason": "not in index.txt"})
+            continue
+        if fn in chosen:
+            continue
+        p = os.path.join(d, fn)
+        if not (os.path.exists(p) and os.path.getsize(p) == sizes[fn]):
+            get(base + fn, p)
+        chosen[fn] = 1
+        with tarfile.open(p, "r:gz") as t:
+            m = t.next()
+            body = t.extractfile(m).read().decode("utf-8", "replace") if m and m.name == "+CONTENTS" else ""
+        for line in body.split("\n"):
+            if line.startswith("@depend "):
+                parts = line[8:].split(":")
+                if len(parts) >= 3:
+                    todo.append(((parts[1], parts[2]), fn))
+    items = [{"name": parsed[fn][0], "version": parsed[fn][1] + ("-" + parsed[fn][2] if parsed[fn][2] else ""),
+              "size": sizes[fn], "sha256": hashes.get(fn), "sha256_from_index": True,
+              "sha256_source": "SHA256.sig (signify)", "url": base + fn, "path": fn} for fn in sorted(chosen)]
+    fetch_files(d, items)
+    write_manifest("openbsd", arch, "8.0", idx, items, unresolved,
+                   "PKG_PATH=DIR pkg_add NAME works on the directory (packages are signed; pkg_add checks them against "
+                   "/etc/signify/openbsd-80-pkg.pub; the upstream SHA256.sig is kept and verifies here: %s). "
+                   "Dependencies come from the @depend lines of each +CONTENTS; the default name of the line is taken "
+                   "when it is in the index, else the highest version matching the pattern." % ("yes" if sigok else "NO"),
+                   {"roots": roots})
+
+
+# ---------------------------------------------------------------- driver
+FAMS = {"alpine-x86_64": lambda: alpine("x86_64"), "alpine-x86": lambda: alpine("x86"),
+        "debian-amd64": lambda: debian("amd64", "https://deb.debian.org/debian/", "sid", "debian sid"),
+        "debian-i386": lambda: debian("i386", "https://deb.debian.org/debian/", "sid", "debian sid"),
+        "debian-s390x": lambda: debian("s390x", "https://deb.debian.org/debian/", "sid", "debian sid"),
+        "debian-powerpc": lambda: debian("powerpc", "https://deb.debian.org/debian-ports/", "sid", "debian-ports sid"),
+        "freebsd-amd64": lambda: freebsd("amd64"),
+        "netbsd-amd64": lambda: netbsd("amd64"), "netbsd-i386": lambda: netbsd("i386"),
+        "openbsd-amd64": lambda: openbsd("amd64"), "openbsd-i386": lambda: openbsd("i386")}
+
+
+def cmd_index():
+    out = {"generated": now(), "isos": [], "families": []}
+    for k in ISOS:
+        f, url, cfile, algo, vname, extra = ISOS[k]
+        p = os.path.join(ISO, f)
+        if os.path.exists(p):
+            ok, note = check_iso(k)
+            out["isos"].append({"name": k, "file": "iso/" + f, "url": url, "size": os.path.getsize(p), algo: sha(p, algo),
+                                "vendor_checksum_file": "iso/" + cfile, "verified": ok, "note": note})
+    if os.path.isdir(INP):
+        for n in sorted(os.listdir(INP)):
+            mp = os.path.join(INP, n, "MANIFEST.json")
+            if os.path.exists(mp):
+                m = json.load(open(mp))
+                out["families"].append({"dir": "inputs/" + n, "family": m["family"], "arch": m["arch"], "release": m["release"],
+                                        "indexes": m["indexes"], "files": [{k: x.get(k) for k in ("name", "version", "size", "sha256", "url", "path")}
+                                                                          for x in m["files"]],
+                                        "total_bytes": m["total_bytes"], "unresolved": m["unresolved"], "notes": m["notes"]})
+    os.makedirs(INP, exist_ok=True)
+    json.dump(out, open(os.path.join(INP, "INPUTS.json"), "w"), indent=1)
+
+
+def cmd_verify():
+    bad = 0
+    for k in ISOS:
+        if os.path.exists(os.path.join(ISO, ISOS[k][0])):
+            ok, note = check_iso(k)
+            print("iso", k, "OK" if ok else "FAIL", note)
+            bad += not ok
+    for n in sorted(os.listdir(INP)) if os.path.isdir(INP) else []:
+        mp = os.path.join(INP, n, "MANIFEST.json")
+        if not os.path.exists(mp):
+            continue
+        m = json.load(open(mp))
+        fails = []
+        for x in m["files"]:
+            p = os.path.join(INP, n, x["path"])
+            if not os.path.exists(p) or os.path.getsize(p) != x["size"] or sha(p) != x["sha256"]:
+                fails.append(x["path"])
+            elif n.startswith("alpine-") and "upstream_C" in x and not alpine_check_c(p, x["upstream_C"]):
+                fails.append(x["path"] + " (Q1)")
+        for i in m["indexes"]:
+            p = os.path.join(INP, i["file"])
+            if not os.path.exists(p) or sha(p) != i["sha256"]:
+                fails.append(i["file"] + " (index)")
+        if n.startswith("openbsd-"):
+            ok = signify_verify(os.path.join(ISO, "openbsd-80-pkg.pub"), os.path.join(INP, n, "SHA256.sig"))
+            if not ok:
+                fails.append("SHA256.sig signature")
+        print(n, "OK" if not fails else "FAIL %s" % fails[:10], "(%d files)" % len(m["files"]))
+        bad += bool(fails)
+    sys.exit(1 if bad else 0)
+
+
+def main(a):
+    if not a:
+        print(__doc__)
+        return
+    c = a[0]
+    if c == "iso":
+        cmd_iso(a[1:])
+    elif c == "rootfs":
+        alpine_rootfs()
+    elif c == "pkgs":
+        for f in a[1:] or list(FAMS):
+            FAMS[f]()
+    elif c == "index":
+        cmd_index()
+    elif c == "verify":
+        cmd_verify()
+    elif c == "families":
+        print("\n".join(FAMS))
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
