@@ -54,7 +54,14 @@ sopts="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=E
 vmsetup() {
     vmdir=$out/work/vm-$name ctr=dev-vm-$name
     case $family in freebsd) port=2224 boot=bios auth=pass;; openbsd) port=2222 boot=uefi auth=pass;; netbsd) port=2223 boot=scsi auth=none;; esac
-    [ $arch = i386 ] && port=$((port + 10))
+    acc="-enable-kvm -cpu host"
+    if [ $arch = i386 ]; then port=$((port + 10)); boot=bios; fi
+    # OpenBSD i386 under KVM on this AMD host runs its kernel about 30 times slower than the emulator (copying 64 KB in /dev/zero takes 1.4 ms
+    # against 0.04 ms): the machine is emulated (TCG, 4 vCPUs) until that is understood
+    [ $family$arch = openbsdi386 ] && acc="-accel tcg -cpu max"
+    # a 32-bit OpenBSD without PAE cannot use virtio buffers above 4 GB ("virtio configuration failed" with 5G): 2G for every i386 machine
+    vmmem=${DEV_VM_MEM:-5G}; [ $arch = i386 ] && vmmem=2G
+    # the OpenBSD i386 install has no sudo: root (ssh login allowed at install) does the root work"
     return 0
 }
 vmx() { docker exec -i "$ctr" "$@"; }
@@ -80,7 +87,7 @@ vmboot() {
         -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" -v "$here:/tools:ro" alpine:edge sleep infinity >/dev/null
     vmx sh -c 'apk add --no-cache qemu-system-x86_64 qemu-img openssh-client sshpass socat >/dev/null 2>&1' || die "cannot install qemu in the container"
     vmx sh -c "rm -f /vm/work.qcow2 /vm/vars.fd /vm/*.sock /vm/console.log; qemu-img create -q -f qcow2 -b $1 -F $2 /vm/work.qcow2 40G"
-    q="qemu-system-x86_64 -enable-kvm -cpu host -m $vmmem -smp 4 -machine pc -display none"
+    q="qemu-system-x86_64 $acc -m $vmmem -smp 4 -machine pc -display none"
     q="$q -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off"
     case $boot in
     uefi) vmx cp /usr/share/qemu/edk2-i386-vars.fd /vm/vars.fd
@@ -101,7 +108,7 @@ vmboot() {
 # vmhalt: shut down from inside, wait for QEMU to exit, stop the container
 vmhalt() {
     if vmrunning; then
-        if [ $family = netbsd ]; then vmssh root '/sbin/shutdown -p now' </dev/null >/dev/null 2>&1 || true
+        if [ $family = netbsd ] || [ $family$arch = openbsdi386 ]; then vmssh root '/sbin/shutdown -p now' </dev/null >/dev/null 2>&1 || true
         else vmssh runner 'sudo shutdown -p now' </dev/null >/dev/null 2>&1 || true; fi
         i=0; while qalive; do i=$((i+1)); [ $i -gt 60 ] && die "$name did not halt"; sleep 5; done
     fi
@@ -115,23 +122,47 @@ vmenv() {
     *) echo "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin:/usr/bin:/bin" ;;
     esac
 }
-vmroot() { if [ $family = netbsd ]; then vmssh root "$@"; else vmssh runner sudo "$@"; fi; }
+vmroot() { if [ $family = netbsd ] || [ $family$arch = openbsdi386 ]; then vmssh root "$@"; else vmssh runner sudo "$@"; fi; }
 vmsmoke() { vmssh runner "env $(vmenv) sh -s" < "$here/guest/smoke.sh"; }
 
+# vminstall ISO: install the OS from the official installer image onto a new disk /vm/base.qcow2 (serial console driven by installer.py)
+vminstall() {
+    iso=/mirror/dev/iso/$1
+    [ -f "$root/mirror/dev/iso/$1" ] || die "no installer image mirror/dev/iso/$1 (see README for where it comes from)"
+    other=$(docker ps --format '{{.Names}}' | grep '^dev-' | grep -vx "$ctr" || true)
+    [ -z "$other" ] || die "another dev container is running ($other): one at a time"
+    docker rm -f "$ctr" >/dev/null 2>&1 || true
+    docker run -d --init --name "$ctr" --device /dev/kvm --cpuset-cpus "$cpus" --memory 9g \
+        -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" -v "$here:/tools:ro" alpine:edge sleep infinity >/dev/null
+    vmx sh -c 'apk add --no-cache qemu-system-x86_64 qemu-img socat python3 >/dev/null 2>&1' || die "cannot install qemu in the container"
+    vmx qemu-img create -q -f qcow2 /vm/base.qcow2 20G
+    case $iso in
+    *.iso) media="-drive file=$iso,media=cdrom,if=ide,index=2,readonly=on -boot order=dc" ;;
+    *)     vmx sh -c "gzip -dc $iso > /vm/install.img"; media="-drive file=/vm/install.img,format=raw,if=ide,index=1" ;;
+    esac
+    vmx sh -c "qemu-system-x86_64 $acc -m 2G -smp 4 -machine pc -display none -drive file=/vm/base.qcow2,if=virtio $media \
+        -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=on,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off \
+        -netdev user,id=n0 -device virtio-net-pci,netdev=n0 >/vm/qemu.log 2>&1 &"
+    # the loader's prompt is on the VGA console: type "set tty com0" into it (the keys wait in the BIOS buffer); the loader then prints its
+    # prompt on the serial line, where installer.py answers "boot" and the installer
+    ( sleep "${DEV_BOOT_WAIT:-2}"; python3 -I "$here/type.py" 'set tty com0' | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null ) &
+    vmx python3 -I /tools/installer.py "$family" /vm/ser.sock > "$vmdir/install.log" || { tail -n 30 "$vmdir/install.log"; die "installer did not finish ($vmdir/install.log)"; }
+    echo quit | vmx socat - UNIX-CONNECT:/vm/mon.sock >/dev/null 2>&1 || true
+    i=0; while qalive; do i=$((i+1)); [ $i -gt 12 ] && break; sleep 5; done
+}
 v_build() {
     vmsetup; row "$name"; set -- $(grep "^$name[[:space:]]" "$here/images.conf"); base=$6
-    case $base in
-    install:*) die "$name: the installer route is dev/install-$family-$arch (see README)" ;;
-    esac
-    rm -rf "$vmdir"; mkdir -p "$vmdir"
+    if [ -n "${DEV_KEEP_BASE:-}" ] && [ -f "$vmdir/base.qcow2" ]; then :; else rm -rf "$vmdir"; fi; mkdir -p "$vmdir"
     disk=/mirror/$base fmt=qcow2
-    if [ $family = netbsd ]; then       # the image is a tar.zst with a raw disk
+    case $base in install:*) if [ -n "${DEV_KEEP_BASE:-}" ] && [ -f "$vmdir/base.qcow2" ]; then docker rm -f "$ctr" >/dev/null 2>&1 || true; else vminstall "${base#install:}"; fi; disk=/vm/base.qcow2 ;; esac
+    if [ $family = netbsd ] && [ $arch = amd64 ]; then       # the image is a tar.zst with a raw disk
         docker run --rm -v "$vmdir:/d" -v "$root/mirror:/mirror:ro" alpine:edge sh -c "apk add --no-cache zstd tar >/dev/null 2>&1; mkdir -p /d/base && cd /d/base && zstd -d -c /mirror/$base | tar -xf -"
         disk=/vm/base/disk.img fmt=raw
     fi
     vmboot "$disk" "$fmt"
     out_=$(vmroot env $(vmenv) sh -s $family $(pkglist) < "$here/guest/install-bsd.sh") || true
     echo "$out_" | tail -n 3
+    [ $family$arch = openbsdi386 ] && vmroot 'echo "permit nopass keepenv runner" > /etc/doas.conf; chmod 600 /etc/doas.conf' </dev/null
     missing=$(echo "$out_" | sed -n 's/^MISSING://p')
     echo "$missing" > "$vmdir/missing"
     vmhalt

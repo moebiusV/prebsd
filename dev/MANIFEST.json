@@ -125,6 +125,27 @@
       "smoke": "hello -1 -2 8;make: make: unknown option -- -;gmake: GNU Make 4.4.1;cmake: cmake version 4.3.5;git: git version 2.55.0;python3: Python 3.14.9;clang: OpenBSD clang version 22.1.6;llvm-config: 22.1.6;ld.lld: LLD 22.1.6 (compatible with GNU linkers);ccache: ccache version 4.14;",
       "use": "dev-images run openbsd-8.0-amd64 [cmd]",
       "version": "8.0"
+    },
+    "openbsd-8.0-i386": {
+      "arch": "i386",
+      "base": "install:cd80-i386.iso",
+      "base_has": "clang 22.1.6, ld.lld 22.1.6, llvm-config 22.1.6 (llvm package), gmake 4.4.1, doas for runner",
+      "built": "2026-11-04",
+      "file": "dev-openbsd-8.0-i386.qcow2",
+      "installer_media": "mirror/dev/iso/cd80-i386.iso (vendor install80.iso, sha256 c5db7c91feb79403cce1e857c1959c7e20b0c92fcc8fb75fd5131f9bf9704f81, signify verified); sets read from the disc, nothing downloaded during the install",
+      "kind": "vm",
+      "login": "runner/runner (sudo)",
+      "missing": "",
+      "os": "openbsd",
+      "packages": "packages/openbsd.txt",
+      "packages_from": "pkg_add over the network (cdn.openbsd.org 8.0/packages/i386) after the base install: gmake cmake ninja autoconf automake libtool pkgconf git python3 curl wget rsync gdb ccache zstd xz vim bash llvm; none missing",
+      "platform": "i386",
+      "run_accel": "TCG (-accel tcg -cpu max, -m 2G): KVM runs this guest's kernel about 30 times slower on the AMD Ryzen 5 7600 host",
+      "sha256": "0ba474a45efd575f507e27cba2c3002788ddd1bbb4b4eab3bf640e39ab89a325",
+      "size": 664928256,
+      "smoke": "hello -1 -2 4;make: make: unknown option -- -;gmake: GNU Make 4.4.1;cmake: cmake version 4.3.5;git: git version 2.55.0;python3: Python 3.14.9;clang: OpenBSD clang version 22.1.6;llvm-config: 22.1.6;ld.lld: LLD 22.1.6 (compatible with GNU linkers);ccache: ccache version 4.14;",
+      "use": "dev-images run openbsd-8.0-i386 [cmd]",
+      "version": "8.0"
     }
   }
 }
