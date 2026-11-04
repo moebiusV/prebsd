@@ -13,6 +13,8 @@ done
 case $fam in
 freebsd) pkg clean -a -y >/dev/null 2>&1 ;;
 openbsd) rm -rf /var/db/pkg/.cache /tmp/* 2>/dev/null ;;
-netbsd)  rm -rf /var/db/pkgin 2>/dev/null ;;
+netbsd)  rm -rf /var/db/pkgin 2>/dev/null
+         # pkgsrc installs only python3.NN: give the project the plain name
+         if [ ! -e /usr/pkg/bin/python3 ]; then py=$(ls /usr/pkg/bin/python3.[0-9]* 2>/dev/null | head -n 1); [ -z "$py" ] || ln -s "$py" /usr/pkg/bin/python3; fi ;;
 esac
 echo "MISSING:$missing"

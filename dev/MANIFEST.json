@@ -74,6 +74,57 @@
       "smoke": "hello -1 -2 8;make: GNU Make 4.4.1;gmake: GNU Make 4.4.1;cmake: cmake version 4.4.5;git: git version 2.55.0;python3: Python 3.14.10;clang: Debian clang version 21.1.8 (14);llvm-config: 21.1.8;ld.lld: Debian LLD 21.1.8 (compatible with GNU linkers);ccache: ccache version 4.14.2;",
       "use": "dev-images run debian-sid-s390x [cmd]",
       "version": "sid"
+    },
+    "freebsd-15.0-amd64": {
+      "arch": "amd64",
+      "base": "vm/freebsd-15.0-x86-64.qcow2",
+      "built": "2026-11-04",
+      "file": "dev-freebsd-15.0-amd64.qcow2",
+      "kind": "vm",
+      "login": "runner/runner (sudo)",
+      "missing": " xz",
+      "os": "freebsd",
+      "packages": "packages/freebsd.txt",
+      "platform": "amd64",
+      "sha256": "6de8b876285466c4ab947c77afa028ad8a14def573bf0257bb2fe7047a1baa19",
+      "size": 1872644096,
+      "smoke": "hello -1 -2 8;make: ;gmake: GNU Make 4.4.1;cmake: cmake version 3.31.12;git: git version 2.56.0;python3: Python 3.12.15;clang: clang version 19.1.7;llvm-config: 19.1.7;ld.lld: LLD 19.1.7 (compatible with GNU linkers);ccache: ccache version 3.7.12;",
+      "use": "dev-images run freebsd-15.0-amd64 [cmd]",
+      "version": "15.0"
+    },
+    "netbsd-11.0-amd64": {
+      "arch": "amd64",
+      "base": "vm/netbsd-11.0-x86-64.tar.zst",
+      "built": "2026-11-04",
+      "file": "dev-netbsd-11.0-amd64.qcow2",
+      "kind": "vm",
+      "login": "runner/runner (sudo)",
+      "missing": "",
+      "os": "netbsd",
+      "packages": "packages/netbsd.txt",
+      "platform": "amd64",
+      "sha256": "c11bd302d0e1a37240992b3c94b0cef7fc95e192c649a7ce546dc176464c8f99",
+      "size": 1012989952,
+      "smoke": "hello -1 -2 8;make: ;gmake: GNU Make 4.4.1;cmake: cmake version 4.4.3;git: git version 2.55.0;python3: Python 3.13.15;clang: clang version 21.1.8;llvm-config: 21.1.8;ld.lld: LLD 21.1.8 (compatible with GNU linkers);ccache: ccache version 4.14;",
+      "use": "dev-images run netbsd-11.0-amd64 [cmd]",
+      "version": "11.0"
+    },
+    "openbsd-8.0-amd64": {
+      "arch": "amd64",
+      "base": "vm/openbsd-8.0-x86-64.qcow2",
+      "built": "2026-11-04",
+      "file": "dev-openbsd-8.0-amd64.qcow2",
+      "kind": "vm",
+      "login": "runner/runner (sudo)",
+      "missing": "",
+      "os": "openbsd",
+      "packages": "packages/openbsd.txt",
+      "platform": "amd64",
+      "sha256": "cb2e3c32a89da09ea1bae5c156f31c65af8a74c7227be22fdfbd2f9afdf6bc4e",
+      "size": 1064370176,
+      "smoke": "hello -1 -2 8;make: make: unknown option -- -;gmake: GNU Make 4.4.1;cmake: cmake version 4.3.5;git: git version 2.55.0;python3: Python 3.14.9;clang: OpenBSD clang version 22.1.6;llvm-config: 22.1.6;ld.lld: LLD 22.1.6 (compatible with GNU linkers);ccache: ccache version 4.14;",
+      "use": "dev-images run openbsd-8.0-amd64 [cmd]",
+      "version": "8.0"
     }
   }
 }

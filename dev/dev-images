@@ -139,8 +139,7 @@ v_build() {
 }
 vmx_flatten() {
     docker run --rm -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" alpine:edge sh -c \
-        'apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c /vm/work.qcow2 /vm/flat.qcow2 && qemu-img info /vm/flat.qcow2 | grep -c backing'' || true' | grep -qx 0 || die "flat image has a backing file"
-    rm -rf "$vmdir/base" "$vmdir/work.qcow2"
+        'apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c /vm/work.qcow2 /vm/flat.qcow2 && qemu-img info /vm/flat.qcow2 | grep -c backing'' || true; rm -rf /vm/base /vm/work.qcow2' | grep -qx 0 || die "flat image has a backing file"
     echo "flattened: $vmdir/flat.qcow2 ($(wc -c < "$vmdir/flat.qcow2") bytes); dev-images save $name checks it and stores it"
 }
 v_save() {
