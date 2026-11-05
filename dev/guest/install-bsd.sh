@@ -2,6 +2,8 @@
 # install-bsd.sh FAMILY PACKAGE...: as root in a BSD guest, install the packages one at a time (a name the repository lacks is
 # reported, not fatal), then drop the package caches. Prints "MISSING: names" for the ones that failed.
 fam=$1; shift
+# a NetBSD installed from the sets has no hashed certificate directory: https (pkg_add) fails without it
+[ "$fam" != netbsd ] || /usr/sbin/certctl rehash >/dev/null 2>&1
 missing=
 for p in "$@"; do
     case $fam in

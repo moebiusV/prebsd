@@ -109,6 +109,28 @@
       "use": "dev-images run netbsd-11.0-amd64 [cmd]",
       "version": "11.0"
     },
+    "netbsd-11.0-i386": {
+      "arch": "i386",
+      "base": "install:NetBSD-11.0-i386-install.img.gz",
+      "base_has": "clang 21.1.8, ld.lld 21.1.8, llvm-config 21.1.8 (pkgsrc llvm, lld, clang), gmake 4.4.1, cmake 4.4.3, python3 3.13.15, sudo",
+      "built": "2026-11-05",
+      "file": "dev-netbsd-11.0-i386.qcow2",
+      "installer_media": "mirror/dev/iso/NetBSD-11.0-i386-install.img.gz (vendor SHA512 verified, sets on the image); installed without sysinst by guest/install-netbsd-i386.sh from the image's own sets, no network during the install",
+      "kind": "vm",
+      "login": "runner/runner (sudo)",
+      "missing": " gdb",
+      "os": "netbsd",
+      "packages": "packages/netbsd.txt",
+      "packages_from": "pkg_add over https from cdn.NetBSD.org pkgsrc packages NetBSD/i386/11.0/All (after the base install, certctl rehash first): all of packages/netbsd.txt except gdb (missing)",
+      "platform": "i386",
+      "run_accel": "KVM works (dd test fast); user runner and root, password runner",
+      "sha256": "92902497cd833dd011f5d7c396f394a5482da503a12087fa4afd836098d70be2",
+      "size": 818085888,
+      "smoke": "hello -1 -2 4;make: ;gmake: GNU Make 4.4.1;cmake: cmake version 4.4.3;git: git version 2.55.0;python3: Python 3.13.15;clang: clang version 21.1.8;llvm-config: 21.1.8;ld.lld: LLD 21.1.8 (compatible with GNU linkers);ccache: ccache version 3.7.12;",
+      "use": "dev-images run netbsd-11.0-i386 [cmd]",
+      "version": "11.0",
+      "version_exact": "NetBSD 11.0 GENERIC i386 (kernel #0 Thu Jul 30 15:23:12 UTC 2026)"
+    },
     "openbsd-8.0-amd64": {
       "arch": "amd64",
       "base": "vm/openbsd-8.0-x86-64.qcow2",

@@ -54,6 +54,7 @@ sopts="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=E
 vmsetup() {
     vmdir=$out/work/vm-$name ctr=dev-vm-$name
     case $family in freebsd) port=2224 boot=bios auth=pass;; openbsd) port=2222 boot=uefi auth=pass;; netbsd) port=2223 boot=scsi auth=none;; esac
+    [ $family$arch = netbsdi386 ] && auth=pass
     acc="-enable-kvm -cpu host"
     if [ $arch = i386 ]; then port=$((port + 10)); boot=bios; fi
     # OpenBSD i386 under KVM on this AMD host runs its kernel about 30 times slower than the emulator (copying 64 KB in /dev/zero takes 1.4 ms
@@ -143,10 +144,15 @@ vminstall() {
     vmx sh -c "qemu-system-x86_64 $acc -m 2G -smp 4 -machine pc -display none -drive file=/vm/base.qcow2,if=virtio $media \
         -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=on,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off \
         -netdev user,id=n0 -device virtio-net-pci,netdev=n0 >/vm/qemu.log 2>&1 &"
-    # the loader's prompt is on the VGA console: type "set tty com0" into it (the keys wait in the BIOS buffer); the loader then prints its
-    # prompt on the serial line, where installer.py answers "boot" and the installer
-    ( sleep "${DEV_BOOT_WAIT:-2}"; python3 -I "$here/type.py" 'set tty com0' | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null ) &
-    vmx python3 -I /tools/installer.py "$family" /vm/ser.sock > "$vmdir/install.log" || { tail -n 30 "$vmdir/install.log"; die "installer did not finish ($vmdir/install.log)"; }
+    if [ $family = netbsd ]; then
+        # the install image's menu is on the VGA console: nbinstall.py presses 2, sets the loader's console to com0 and types guest/install-netbsd-i386.sh into the shell
+        vmx python3 -I /tools/nbinstall.py /tools/guest/install-netbsd-i386.sh > "$vmdir/install.log" || { tail -n 30 "$vmdir/install.log"; die "installer did not finish ($vmdir/install.log)"; }
+    else
+        # the loader's prompt is on the VGA console: type "set tty com0" into it (the keys wait in the BIOS buffer); the loader then prints its
+        # prompt on the serial line, where installer.py answers "boot" and the installer
+        ( sleep "${DEV_BOOT_WAIT:-2}"; python3 -I "$here/type.py" 'set tty com0' | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null ) &
+        vmx python3 -I /tools/installer.py "$family" /vm/ser.sock > "$vmdir/install.log" || { tail -n 30 "$vmdir/install.log"; die "installer did not finish ($vmdir/install.log)"; }
+    fi
     echo quit | vmx socat - UNIX-CONNECT:/vm/mon.sock >/dev/null 2>&1 || true
     i=0; while qalive; do i=$((i+1)); [ $i -gt 12 ] && break; sleep 5; done
 }
