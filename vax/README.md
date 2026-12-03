@@ -29,8 +29,12 @@ Three files, all redistributable under the Caldera Ancient UNIX License:
     install32v.py   boot dboot.ini, mkfs /usr, tar the tape into /usr
     vaxdrive.py     reusable VAX console driver (wait_for / send / poll)
 
-    dboot.ini       disk boot: RP06 at rp0, TE16 tape at tu0, console 10024
-    tboot.ini       tape boot: same devices, boots the tape
+    dboot.ini       disk boot for install32v.py: RP06 at rp0, TE16 tape at tu0,
+                    console 10024 (prebsd boots the disk with ini/32v.ini, the same)
+    tboot.ini       tape boot for tdcopy.py: same devices, boots the tape
+
+The disk and the tape are images/32v-rp06.disk and images/32v-tape, with the
+other images.
 
 The console is on telnet port 10024.  Each script looks for the ini and image
 files in its own directory (`vax/`), so run them from here.

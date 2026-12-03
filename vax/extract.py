@@ -1,5 +1,7 @@
-import struct, sys
-data = open('starunix/32v/32v.tape','rb').read()
+import os, struct, sys
+# the tape and the root it holds are images/32v-tape and images/32v-root.disk
+IMG = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'images')
+data = open(os.path.join(IMG, '32v-tape'),'rb').read()
 pos = 0; files = []; cur = []
 while pos + 4 <= len(data):
     L = struct.unpack('<I', data[pos:pos+4])[0]; pos += 4
@@ -23,5 +25,7 @@ if len(files) >= 2:
     root = files[1]
     blocks = b''.join(r[1] for r in root)
     # each 10240-byte record is 20 x 512-byte disk blocks; total should be 9600 blocks
-    open('32v-root.disk','wb').write(blocks)
-    print("wrote root32v.disk: %d bytes = %d blocks" % (len(blocks), len(blocks)//512))
+    out = os.path.join(IMG, '32v-root.disk')
+    open(out + '.tmp','wb').write(blocks)
+    os.replace(out + '.tmp', out)
+    print("wrote images/32v-root.disk: %d bytes = %d blocks" % (len(blocks), len(blocks)//512))

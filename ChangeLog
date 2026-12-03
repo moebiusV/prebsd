@@ -8,6 +8,13 @@ prebsd ChangeLog
 
 The authoritative history is the git log.  Summary:
 
+  2026-12-03  v7-bostic, 32v-disk: repaired natively (icheck -s); the
+              as-built disks are the -original entries.  dist/: the KI10
+              packs, tops603.zip, SHA256SUMS; mirror-built and install-ki.sh
+              fall back to dist/.  ini/32v.ini; vax/*.ini and extract.py
+              use images/.  install/needs for the V7 and 32V tape installs.
+              prebsd: SourceForge names, checksum fallback, NUL in the
+              console.
   2026-12-03  prebsd runs a 3B1 image through run3b1 (no longer in bindir);
               getopt stops at the image name; an entry with no ini is
               only fetched.  fetch and prebsd ask the source first, then

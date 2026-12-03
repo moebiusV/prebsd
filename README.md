@@ -52,12 +52,14 @@ rather than crawling the tree file-by-file.
 | `v7-pcollinson`  | V7, RP06, 11/70  | yes | yes | `boot` -> `hp(0,0)unix`          |
 | `v7-rl`          | V7, RL02, 11/45  | yes | yes | `rl(0,0)rl2unix`                |
 | `v7-narukeh`     | V7, RP06         | yes | no  | `boot` -> `hp(0,0)unix`          |
-| `v7-keithbostic` | V7 tape, install | yes | yes | install (gunkies guide)         |
+| `v7-keithbostic` | V7 tape, install | yes | yes | prebsd runs `pdp11/installv7.py` when the disk is missing |
 | `v7-bostic`      | V7, RP06, 11/70  | yes | yes | `boot` -> `hp(0,0)hptmunix`      |
-| `32v`            | 32V tape, install| yes | yes | install (`vax/install32v.py`)    |
-| `32v-disk`       | 32V, RP06, VAX   | yes | yes | —                                |
+| `v7-bostic-original` | V7, RP06, as built | yes | yes | not booted: the disk before repair, for fsck |
+| `32v`            | 32V tape, install| yes | yes | prebsd runs `vax/tdcopy.py`, `vax/install32v.py` when the disk is missing |
+| `32v-disk`       | 32V, RP06, VAX   | yes | yes | `unix` at `file :`               |
+| `32v-disk-original` | 32V, RP06, as built | yes | yes | not booted: the disk before repair, for fsck |
 | `tops10-603-ka`  | TOPS-10 6.03, 4 RP03, KA10 | — | no | `SYSTEM` -> `SCHED` -> date (see `pdp10/README.md`) |
-| `tops10-603-ki`  | TOPS-10 6.03, 4 RP03, KI10 | — | no | same; disks made by `pdp10/install-ki.sh` |
+| `tops10-603-ki`  | TOPS-10 6.03, 4 RP03, KI10 | — | no | same; disks made by `pdp10/install-ki.sh`, or taken from `dist/` |
 
 ## AT&T UNIX PC (3B1)
 
@@ -140,7 +142,18 @@ Where each image came from, who made it, and the page it was fetched from:
 
 The 32V disk images (`32v-rp06.disk`, `32v-root.disk`) and the V7 disk image
 (`v7-bostic.disk`, built by `pdp11/installv7.py` from the Keith Bostic tape)
-were built by this project and are distributed directly from `dist/`.  Both are
+were built by this project and are distributed directly from `dist/`.  A disk
+restored from a dump tape comes up with its free list wrong (`restor` does not
+write it), so each was repaired by its own system: booted under simh by
+prebsd, `icheck -s` on the raw root, and stopped without `sync`.  The disks as
+built are kept as `v7-bostic-original` and `32v-disk-original`.  The same
+repairs made on the host by `fsck.filsys -s` give the same free lists; the
+disks differ only where `icheck -s` writes `s_tfree` one too high and
+`s_tinode` as 0 (filsys's docs/original-bugs.md, OB-14 and OB-15) and in the
+access times of the programs the boot ran.  The TOPS-10 KI10 packs that
+`pdp10/install-ki.sh` restores from Cornwell's tape are in `dist/` too
+(`dist/SHA256SUMS`), so `mirror-built` brings them back without the
+twenty-minute restore.  Both are
 also listed in `images.json` — `v7-bostic` and `32v-disk` (`./fetch` grabs the
 gzip straight from `dist/`) — so they boot without running the install.
 Every other file of `images.json` has a copy in `dist/` too (as fetched, or

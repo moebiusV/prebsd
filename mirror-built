@@ -3,7 +3,9 @@
 #
 #   ./mirror-built save FILE...     copy images/FILE into mirror/built/, add its SHA256SUMS line
 #   ./mirror-built restore FILE...  copy them back into images/ when images/ lacks them and
-#                                   their checksum in mirror/built/SHA256SUMS is right
+#                                   their checksum in mirror/built/SHA256SUMS is right; else
+#                                   unpack dist/FILE.gz, the copy committed with prebsd,
+#                                   checked against dist/SHA256SUMS
 #
 # A built disk (an install from a tape) takes tens of minutes to hours, and its tape may be
 # gone from the net, so the result is worth keeping next to the downloads.  restore exits 1
@@ -33,7 +35,16 @@ restore)
         if [ -n "$want" ] && [ -f "$B/$f" ] && [ "$(sha256sum "$B/$f" | cut -d' ' -f1)" = "$want" ]; then
             cp "$B/$f" "$IMG/.$f.new" && mv "$IMG/.$f.new" "$IMG/$f"
             echo "restored images/$f from the mirror"
+            continue
+        fi
+        want=$(awk -v f="$f" '$2 == f { print $1 }' "$HERE/dist/SHA256SUMS" 2>/dev/null)
+        if [ -n "$want" ] && [ -f "$HERE/dist/$f.gz" ] &&
+           gunzip -c "$HERE/dist/$f.gz" > "$IMG/.$f.new" &&
+           [ "$(sha256sum "$IMG/.$f.new" | cut -d' ' -f1)" = "$want" ]; then
+            mv "$IMG/.$f.new" "$IMG/$f"
+            echo "restored images/$f from dist/"
         else
+            rm -f "$IMG/.$f.new"
             rc=1
         fi
     done

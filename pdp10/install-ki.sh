@@ -27,8 +27,10 @@ if [ -f "$IMG/ki_dskb0.rp3" ]; then echo "the KI10 disks exist (images/ki_dskb0.
 work="$(mktemp -d "${TMPDIR:-/tmp}/prebsd-ki.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 zip="$IMG/tops603.zip"
+# Cornwell's site is asked first; when it cannot be reached, the copy in dist/ is used
 if [ ! -f "$zip" ]; then
-    curl -L --retry 3 -o "$zip" "$ZIP_URL"
+    curl -L --fail --retry 3 -A prebsd-fetch -o "$zip.part" "$ZIP_URL" && mv "$zip.part" "$zip" ||
+        { rm -f "$zip.part"; cp "$HERE/dist/tops603.zip" "$zip"; echo "using dist/tops603.zip"; }
 fi
 [ "$(sha256sum "$zip" | cut -d' ' -f1)" = "$ZIP_SHA" ] || { echo "tops603.zip checksum differs" >&2; exit 1; }
 mkdir -p "$work/tapes" "$work/rdsk"

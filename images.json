@@ -150,12 +150,14 @@
       "mount": [
         "mount.filsys -v 7 v7-bostic.disk mnt",
         "mount.filsys -v 7 -o offset=9416704 v7-bostic.disk mnt/usr"
-      ]
+      ],
+      "install": "python3 pdp11/installv7.py",
+      "needs": "v7-bostic.disk"
     },
     {
       "name": "v7-bostic",
-      "description": "V7, RP06, PDP-11/70",
-      "provenance": "prebsd (built from the Keith Bostic tape)",
+      "description": "V7, RP06, PDP-11/70 (free list repaired by V7's own icheck -s)",
+      "provenance": "prebsd (built from the Keith Bostic tape; the free list restor leaves broken rebuilt by icheck -s under V7 itself)",
       "ini": "v7-keithbostic.ini",
       "boot": "boot>:|hp(0,0)hptmunix>mem =",
       "cc": true,
@@ -164,7 +166,7 @@
         {
           "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/v7-bostic.disk.gz",
           "to": "v7-bostic.disk",
-          "sha256": "9a5abe706a9d647b0c6df0b5d4d2fd0b605b326eeb7656e68da1d3ae938ddbb9"
+          "sha256": "83c81d8101547273c72ba79963335182356d7edcf3e76f2071dd0b140881450c"
         }
       ],
       "mount": [
@@ -173,11 +175,31 @@
       ]
     },
     {
+      "name": "v7-bostic-original",
+      "description": "V7, RP06 -- as built from the Keith Bostic tape, before icheck -s (block 4090 both used and free, s_tfree one too high, s_tinode 0)",
+      "provenance": "prebsd (same build as v7-bostic, unrepaired; a fixture for fsck)",
+      "ini": "",
+      "boot": "",
+      "cc": true,
+      "src": true,
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/v7-bostic-original.disk.gz",
+          "to": "v7-bostic-original.disk",
+          "sha256": "9a5abe706a9d647b0c6df0b5d4d2fd0b605b326eeb7656e68da1d3ae938ddbb9"
+        }
+      ],
+      "mount": [
+        "mount.filsys -v 7 v7-bostic-original.disk mnt"
+      ]
+    },
+    {
       "name": "32v",
       "description": "32V, RP06, VAX-11/780",
       "provenance": "TUHS / Caldera, root+usr source",
-      "ini": "vax/dboot.ini",
-      "boot": "",
+      "ini": "32v.ini",
+      "simh": "vax780",
+      "boot": "unix>mem =",
       "cc": true,
       "src": true,
       "files": [
@@ -191,21 +213,24 @@
         "mount.filsys -v 32 32v-rp06.disk mnt",
         "mount.filsys -v 32 -o offset=9416704 32v-rp06.disk mnt/usr",
         "mount.filsys -v 32 32v-root.disk mnt"
-      ]
+      ],
+      "install": "python3 vax/tdcopy.py && python3 vax/install32v.py",
+      "needs": "32v-rp06.disk"
     },
     {
       "name": "32v-disk",
-      "description": "32V, RP06, VAX-11/780",
-      "provenance": "prebsd (built from the 32V tape)",
-      "ini": "vax/dboot.ini",
-      "boot": "",
+      "description": "32V, RP06, VAX-11/780 (free list repaired by 32V's own icheck -s)",
+      "provenance": "prebsd (built from the 32V tape; block 2137, both used and free, put right by icheck -s under 32V itself)",
+      "ini": "32v.ini",
+      "simh": "vax780",
+      "boot": "unix>mem =",
       "cc": true,
       "src": true,
       "files": [
         {
           "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/32v-rp06.disk.gz",
           "to": "32v-rp06.disk",
-          "sha256": "836416b08d7d6fa818236ed485179e9a80c2702ca8d7ba8d898f9ddee2393b46"
+          "sha256": "773ad13318a6c8cdcf3b877933f74609276b580fba666a533b8972f579a4b666"
         },
         {
           "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/32v-root.disk.gz",
@@ -217,6 +242,25 @@
         "mount.filsys -v 32 32v-rp06.disk mnt",
         "mount.filsys -v 32 -o offset=9416704 32v-rp06.disk mnt/usr",
         "mount.filsys -v 32 32v-root.disk mnt"
+      ]
+    },
+    {
+      "name": "32v-disk-original",
+      "description": "32V, RP06 -- as built from the 32V tape, before icheck -s (block 2137 both used and free)",
+      "provenance": "prebsd (same build as 32v-disk, unrepaired; a fixture for fsck)",
+      "ini": "",
+      "boot": "",
+      "cc": true,
+      "src": true,
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/32v-rp06-original.disk.gz",
+          "to": "32v-rp06-original.disk",
+          "sha256": "836416b08d7d6fa818236ed485179e9a80c2702ca8d7ba8d898f9ddee2393b46"
+        }
+      ],
+      "mount": [
+        "mount.filsys -v 32 32v-rp06-original.disk mnt"
       ]
     },
     {

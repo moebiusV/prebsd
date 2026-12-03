@@ -105,8 +105,7 @@ static void url_basename(const char *url, char *out, size_t outsz)
 		const char *s = p;
 		while (s > url && s[-1] != '/')
 			s--;
-		q = strchr(s, '?');
-		n = q ? (size_t)(q - s) : strlen(s);
+		n = (size_t)(p - s);   /* up to the '/' before "download" */
 		base = s;
 	}
 	if (n >= outsz)
@@ -247,6 +246,7 @@ static int download(const char *url, const char *from, const char *to, const cha
 	}
 
 	char base[512];
+	int stashed = 0;
 	url_basename(url, base, sizeof base);
 	printf("  fetch %s -> %s\n", base, to);
 
@@ -307,6 +307,7 @@ static int download(const char *url, const char *from, const char *to, const cha
 				return -1;
 			}
 			fprintf(stderr, "  using the stashed copy %s\n", from_copy);
+			stashed = 1;
 			snprintf(cp, sizeof cp, "cp '%s' '%s'", from_copy, tmp);
 			if (system(cp) != 0) {
 				unlink(tmp);
@@ -328,11 +329,27 @@ static int download(const char *url, const char *from, const char *to, const cha
 	unlink(tmp);
 
 	if (sha256 && *sha256 && !sha256_matches(dest, sha256)) {
-		char bad[4200];
+		char bad[4200], stash[4096], cp[8192];
 		fprintf(stderr, "  CHECKSUM MISMATCH: %s: kept as %s.bad\n", to, to);
 		snprintf(bad, sizeof bad, "%s.bad", dest);
 		rename(dest, bad);
-		return -1;
+		/* what the source sent is not the image (a changed file, an error page): the
+		 * stash in dist/ is tried, as when the download fails */
+		if (stashed || stash_of(to, stash, sizeof stash) != 0)
+			return -1;
+		fprintf(stderr, "  using the stashed copy %s\n", stash);
+		url_basename(stash, base, sizeof base);
+		snprintf(cp, sizeof cp, "cp '%s' '%s'", stash, tmp);
+		if (system(cp) != 0 || decompress(tmp, dest, base, from) != 0) {
+			unlink(tmp);
+			return -1;
+		}
+		unlink(tmp);
+		if (!sha256_matches(dest, sha256)) {
+			fprintf(stderr, "  the stashed copy differs from the manifest too\n");
+			rename(dest, bad);
+			return -1;
+		}
 	}
 	printf("  ok %s\n", to);
 	return 0;
@@ -568,6 +585,15 @@ static int wait_for_since(int fd, const char *sub, int timeout, size_t from)
 	return has_sub_since(sub, from);
 }
 
+/* The console as received, without the NULs a terminal line pads with (the VAX sends them):
+ * printed with %s, the first NUL cut the rest of the session off. */
+static void print_console(void)
+{
+	for (size_t i = 0; i < console_len; i++)
+		if (console[i] != '\0')
+			putchar(console[i]);
+}
+
 static void send_console(int fd, const char *s)
 {
 	char buf[512];
@@ -800,7 +826,9 @@ static pid_t boot_once(const char *ini_dir, const char *ini_base, const char *si
 	}
 	free(seq);
 	if (!ok) {
-		printf("=== console (this try) ===\n%.*s\n===\n", (int)console_len, console);
+		printf("=== console (this try) ===\n");
+		print_console();
+		printf("\n===\n");
 		close(fd);
 		stop_simh(pid);
 		wait_port_free(port);
@@ -990,7 +1018,9 @@ int main(int argc, char **argv)
 	poll_console(fd, 1.0);
 
 	int booted = is_unix ? (has_sub("# ") || has_sub("@")) : has_sub_nocase(ready_text);
-	printf("\n=== console ===\n%.*s\n", (int)console_len, console);
+	printf("\n=== console ===\n");
+	print_console();
+	printf("\n");
 	if (is_unix)
 		printf("=== [driver] booted to a shell prompt: %s ===\n", booted ? "yes" : "no");
 	else

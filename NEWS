@@ -13,6 +13,17 @@ unreleased
     mirror/ and then the one in dist/ is used (the mirror used to be taken
     before the source).  dist/ now has every file of images.json.
   * Autotools as in filsys: build-aux/, maintainer mode off, silent rules.
+  * v7-bostic and 32v-disk are now repaired by their own icheck -s under
+    simh (restor leaves the free list wrong); the disks as built are
+    v7-bostic-original and 32v-disk-original.  The TOPS-10 KI10 packs and
+    tops603.zip are in dist/, and mirror-built restores from dist/.
+  * The 32V configuration is ini/32v.ini and attaches images/ like the
+    others (prebsd 32v-disk attached a missing vax/32v-rp06.disk); 32V
+    boots with its own sequence on simh's vax780.  The tape installs run
+    through prebsd (install/needs in images.json).
+  * Fixes: prebsd named a SourceForge download ".../download" and never
+    unpacked it; a download that fails its checksum now falls back to
+    dist/; the console is printed whole (a NUL cut it short).
 
 0.2 (2026-08-27)
   * JSON manifest (images.json) with per-image provenance, mount commands and
