@@ -13,12 +13,23 @@ run3b1 \- run an AT&T UNIX PC (3B1) disk image in FreeBee or MAME
 .I image
 .SH DESCRIPTION
 .B run3b1
+is run by
+.BR prebsd (1),
+which fetches the image and the boot ROMs first:
+.B prebsd 3b1\-robbins
+.RB [ \-e
+.BR mame ]
+\&...  It is not on the
+.B PATH
+and is not meant to be started by hand.
+.PP
+.B run3b1
 starts an emulated AT&T UNIX PC (3B1, 7300) on a hard-disk image.
 .I image
 is a name from
 .B images.json
 (the disk
-.B fetch
+.B prebsd
 put in
 .BR images/ )
 or the path of a raw disk image with a UNIX PC volume home block.
@@ -31,7 +42,7 @@ stays as it was fetched.  The disk's geometry is read from its volume home
 block.  The boot ROMs come from the
 .B 3b1\-roms
 entry:
-.BR "fetch 3b1\-roms" .
+which prebsd fetches with the image.
 .SH OPTIONS
 .TP
 .BR \-e " freebee" | mame
@@ -68,9 +79,9 @@ Throw the working copy away and start from the fetched image.
 .SH EXAMPLES
 .nf
 \&./fetch 3b1\-roms; ./fetch 3b1\-robbins
-\&./run3b1 3b1\-robbins
-\&./run3b1 \-2 3b1\-robbins\-empty 3b1\-robbins
-\&./run3b1 \-e mame 3b1\-vcf
+prebsd 3b1\-robbins
+prebsd 3b1\-robbins \-2 3b1\-robbins\-empty
+prebsd 3b1\-vcf \-e mame
 .fi
 .SH SEE ALSO
 .BR fetch (1),

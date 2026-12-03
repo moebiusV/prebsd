@@ -1,8 +1,9 @@
 /*
  * prebsd -- fetch and boot an old system disk image on simh: Research Unix V4-V7 and 32V,
- * TOPS-10 6.03.
+ * TOPS-10 6.03; and the AT&T UNIX PC (3B1) on FreeBee or MAME.
  *
  *   prebsd [options] IMAGE [command]
+ *   prebsd [-f] 3B1-IMAGE [run3b1 options]
  *   prebsd -l                         list the images
  *   prebsd -S IMAGE                   stop an image that was started with -k
  *
@@ -30,6 +31,10 @@
  *
  * Options: -k keep running, -b SEQ boot sequence, -p PORT console port, -t SECS wait per
  * step (90), -r N tries, -f fetch only, -l list.
+ *
+ * An image whose "emulator" is "3b1" is not a simh one: once its files and the boot ROMs
+ * (3b1-roms) are fetched, prebsd hands it to run3b1, which lives beside it, with the
+ * arguments that follow IMAGE (-e mame, -f FLOPPY, -2 DISK, -n; run3b1(1)).
  *
  * This is the C replacement of boot.py and fetch.
  */
@@ -192,6 +197,29 @@ static const char *mirror_dir(void)
 	return m && *m ? m : "mirror";
 }
 
+/* The copy of `to` committed in dist/ (relative to images.json, the current directory): `to`
+ * or `to` without its extension, compressed (v7-rp06.disk.gz, v7-rl02.zip for v7-rl02.disk). */
+static int stash_of(const char *to, char *out, size_t n)
+{
+	static const char *const z[] = {"gz", "xz", "bz2", "zip"};
+	char stem[512];
+	snprintf(stem, sizeof stem, "%s", to);
+	char *dot = strrchr(stem, '.');
+	for (int pass = 0; pass < 2; pass++) {
+		if (pass == 1) {
+			if (!dot)
+				break;
+			*dot = 0;
+		}
+		for (size_t i = 0; i < sizeof z / sizeof z[0]; i++) {
+			snprintf(out, n, "dist/%s.%s", stem, z[i]);
+			if (access(out, R_OK) == 0)
+				return 0;
+		}
+	}
+	return -1;
+}
+
 static int download(const char *url, const char *from, const char *to, const char *sha256,
 		    const char *images_dir)
 {
@@ -222,8 +250,9 @@ static int download(const char *url, const char *from, const char *to, const cha
 	url_basename(url, base, sizeof base);
 	printf("  fetch %s -> %s\n", base, to);
 
-	/* the download as it came is kept in the mirror, and used again when it is there (its
-	 * checksum below checks it like a fresh one) */
+	/* the source is always asked first, so that it gets its visit; the download as it came is
+	 * kept in the mirror.  Only when the download fails is a stashed copy used: the mirror's,
+	 * then the one committed in dist/ (the checksum below checks either like a fresh one). */
 	char mdir[4096], mfile[4096];
 	snprintf(mdir, sizeof mdir, "%s/images", mirror_dir());
 	snprintf(mfile, sizeof mfile, "%s/%s--%s", mdir, to, base);
@@ -245,19 +274,11 @@ static int download(const char *url, const char *from, const char *to, const cha
 		return -1;
 	}
 
-	if (access(mfile, R_OK) == 0) {
-		char cp[8192];
-		fclose(f);
-		printf("  mirror %s -> %s\n", base, to);
-		snprintf(cp, sizeof cp, "cp '%s' '%s'", mfile, tmp);
-		if (system(cp) != 0) {
-			unlink(tmp);
-			return -1;
-		}
-	} else {
+	{
 		CURL *c = curl_easy_init();
 		if (!c) {
 			fclose(f);
+			unlink(tmp);
 			return -1;
 		}
 		curl_easy_setopt(c, CURLOPT_URL, url);
@@ -271,11 +292,27 @@ static int download(const char *url, const char *from, const char *to, const cha
 		curl_easy_cleanup(c);
 		fclose(f);
 		if (rc != CURLE_OK) {
-			fprintf(stderr, "  download failed: %s (and the mirror has no copy)\n", curl_easy_strerror(rc));
-			unlink(tmp);
-			return -1;
-		}
-		{
+			char stash[4096], cp[8192];
+			const char *from_copy = NULL;
+			fprintf(stderr, "  download failed: %s\n", curl_easy_strerror(rc));
+			if (access(mfile, R_OK) == 0)
+				from_copy = mfile;
+			else if (stash_of(to, stash, sizeof stash) == 0) {
+				from_copy = stash;
+				url_basename(stash, base, sizeof base);  /* its own compression */
+			}
+			if (!from_copy) {
+				fprintf(stderr, "  neither the mirror nor dist/ has a copy of %s\n", to);
+				unlink(tmp);
+				return -1;
+			}
+			fprintf(stderr, "  using the stashed copy %s\n", from_copy);
+			snprintf(cp, sizeof cp, "cp '%s' '%s'", from_copy, tmp);
+			if (system(cp) != 0) {
+				unlink(tmp);
+				return -1;
+			}
+		} else {
 			char cp[8192];
 			snprintf(cp, sizeof cp, "cp '%s' '%s.part' && mv '%s.part' '%s'", tmp, mfile, mfile, mfile);
 			if (system(cp) != 0)
@@ -306,7 +343,7 @@ static int download(const char *url, const char *from, const char *to, const cha
 /* ------------------------------------------------------------------ */
 
 struct image {
-	char *name, *ini, *boot, *simh, *ready, *os, *install, *needs;
+	char *name, *ini, *boot, *simh, *ready, *os, *install, *needs, *emulator;
 	int retries, nfiles;
 	char *url[MAXFILES], *from[MAXFILES], *to[MAXFILES], *sha[MAXFILES];
 };
@@ -332,6 +369,7 @@ static void load_image(json_object *o, struct image *im)
 	im->os = jstr(o, "os");
 	im->install = jstr(o, "install");
 	im->needs = jstr(o, "needs");
+	im->emulator = jstr(o, "emulator");
 	im->retries = json_object_object_get_ex(o, "retries", &v) ? json_object_get_int(v) : 1;
 	if (json_object_object_get_ex(o, "files", &v) && json_object_is_type(v, json_type_array)) {
 		int n = json_object_array_length(v);
@@ -703,7 +741,9 @@ static void usage(const char *a0)
 	    "  -t SECS  wait for each step (90)\n"
 	    "  -r N     tries when the boot hangs (the image's, else 1)\n"
 	    "  -f       fetch the files only\n"
-	    "  -l       list the images\n", a0, a0);
+	    "  -l       list the images\n"
+	    "a 3B1 image (FreeBee, MAME) takes run3b1's options after IMAGE: -e mame, -f FLOPPY,\n"
+	    "-2 DISK, -n\n", a0, a0);
 }
 
 /* the console log is searched case-insensitively for the ready text of a non-Unix system */
@@ -785,7 +825,7 @@ int main(int argc, char **argv)
 				perror("chdir");
 		}
 	}
-	while ((c = getopt(argc, argv, "kb:p:t:r:flS:h")) != -1) {
+	while ((c = getopt(argc, argv, "+kb:p:t:r:flS:h")) != -1) {
 		switch (c) {
 		case 'k': keep = 1; break;
 		case 'b': bootopt = optarg; break;
@@ -843,7 +883,7 @@ int main(int argc, char **argv)
 			return 1;
 		}
 		char p[1024];
-		snprintf(p, sizeof p, "ini/%s", im.ini);
+		snprintf(p, sizeof p, "ini/%s", im.ini ? im.ini : "");
 		ini = strdup(p);
 	}
 
@@ -863,8 +903,37 @@ int main(int argc, char **argv)
 			}
 		}
 	}
+	/* the UNIX PC runs on FreeBee or MAME, not simh: its boot ROMs are fetched too, and run3b1
+	 * (beside prebsd, which runs from its own directory) starts the emulator */
+	if (im.emulator && strcmp(im.emulator, "3b1") == 0) {
+		struct image roms;
+		if (!find_image("3b1-roms", NULL, &roms)) {
+			fprintf(stderr, "prebsd: images.json has no 3b1-roms\n");
+			return 1;
+		}
+		for (int i = 0; i < roms.nfiles; i++)
+			if (download(roms.url[i], roms.from[i], roms.to[i], roms.sha[i], "images") != 0)
+				return 1;
+		if (fetch_only || strcmp(im.name, "3b1-roms") == 0)
+			return 0;
+		int n = argc - optind - 1;
+		char **av = calloc((size_t)n + 3, sizeof *av);
+		if (!av)
+			return 1;
+		av[0] = "./run3b1";
+		for (int i = 0; i < n; i++)
+			av[1 + i] = argv[optind + 1 + i];
+		av[1 + n] = im.name;
+		execv(av[0], av);
+		perror("prebsd: ./run3b1");
+		return 1;
+	}
 	if (fetch_only)
 		return 0;
+	if (!im.emulator && (!im.ini || !*im.ini) && !endswith(target, ".ini")) {
+		printf("prebsd: %s fetched; it is not a disk that boots by itself\n", im.name);
+		return 0;
+	}
 
 	int is_unix = !im.os || strcmp(im.os, "unix") == 0;
 	const char *ready_text = im.ready ? im.ready : "# ";

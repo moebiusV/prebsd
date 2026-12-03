@@ -37,7 +37,6 @@ install-data-hook:
 	$(LN_S) -f $(prebsddir)/prebsd      $(DESTDIR)$(bindir)/prebsd
 	$(LN_S) -f $(prebsddir)/fetch       $(DESTDIR)$(bindir)/prebsd-fetch
 	$(LN_S) -f $(prebsddir)/build-simh  $(DESTDIR)$(bindir)/prebsd-build-simh
-	$(LN_S) -f $(prebsddir)/run3b1      $(DESTDIR)$(bindir)/run3b1
 	$(LN_S) -f $(prebsddir)/imd2raw     $(DESTDIR)$(bindir)/imd2raw
 
 uninstall-hook:
@@ -46,7 +45,7 @@ uninstall-hook:
 	      $(DESTDIR)$(bindir)/prebsd-build-simh \
 	      $(DESTDIR)$(mandir)/man1/prebsd.1 $(DESTDIR)$(mandir)/man1/fetch.1 \
 	      $(DESTDIR)$(mandir)/man1/build-simh.1 \
-	      $(DESTDIR)$(bindir)/run3b1 $(DESTDIR)$(bindir)/imd2raw \
+	      $(DESTDIR)$(bindir)/imd2raw \
 	      $(DESTDIR)$(mandir)/man1/run3b1.1 $(DESTDIR)$(mandir)/man1/imd2raw.1
 
 EXTRA_DIST = vax pdp11 pdp10 ini man simh simh.json images.json fetch build-simh mirror-built mirror-fill run3b1 imd2raw

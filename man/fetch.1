@@ -13,6 +13,14 @@ manifest, into the current directory, so the per-image simh configs in
 .BR ini/
 can attach it.
 With no argument it lists the available images.
+.PP
+The source is always asked first, so that it gets its visit; the download is
+kept in
+.BR mirror/images/ .
+Only when the download fails is a stashed copy used: the mirror's, then the
+one committed in
+.B dist/
+(checked against the SHA-256 like a fresh one).
 With
 .B all
 it fetches every image.
@@ -23,5 +31,8 @@ the manifest of images (name, URL, simh config, boot sequence, flags).
 .TP
 .BR ini/*.ini
 one simh config per image.
+.TP
+.B dist/
+a copy of every file of the manifest, for when its source is gone.
 .SH SEE ALSO
 .BR prebsd (1)

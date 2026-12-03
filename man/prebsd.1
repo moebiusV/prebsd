@@ -3,7 +3,7 @@
 .Os
 .Sh NAME
 .Nm prebsd
-.Nd fetch and boot an old system image on SIMH
+.Nd fetch and boot an old system image on SIMH, FreeBee or MAME
 .Sh SYNOPSIS
 .Nm
 .Op Fl fk
@@ -13,6 +13,10 @@
 .Op Fl t Ar seconds
 .Ar image
 .Op Ar command
+.Nm
+.Op Fl f
+.Ar 3b1-image
+.Op Ar run3b1-options
 .Nm
 .Fl l
 .Nm
@@ -37,6 +41,11 @@ The steps:
 Each file of the image that is missing from
 .Pa images/
 is downloaded and checked against its SHA-256.
+The source is always asked first, so that it gets its visit; the download is kept in
+.Pa mirror/images/ .
+Only when the download fails is a stashed copy used: the mirror's, then the one committed in
+.Pa dist/
+(checked against the SHA-256 like a fresh one).
 A file that differs from the manifest is moved aside as
 .Pa NAME.modified ,
 never overwritten.
@@ -105,6 +114,28 @@ How long to wait for each step; the default is 90.
 .It Ev SIMH
 The simulator to run, instead of the image's.
 .El
+.Pp
+An image whose manifest entry has
+.Ql "emulator": "3b1"
+is an AT&T UNIX PC disk, which SIMH does not emulate.
+.Nm
+fetches it and the boot ROMs
+.Pq Ql 3b1-roms
+and hands it to
+.Xr run3b1 1 ,
+which starts FreeBee or MAME on a working copy; the arguments after
+.Ar image
+are
+.Xr run3b1 1 Ns 's
+options
+.Pq Fl e Cm mame , Fl f Ar floppy , Fl 2 Ar disk , Fl n .
+An entry that is not a disk to boot (the ROMs, the install floppies) is only fetched.
+.Pp
+Nothing boots from
+.Pa dist/
+or the downloads: the simulators attach the unpacked copy in
+.Pa images/ ,
+and a copy a boot has changed is set aside, never overwritten, as above.
 .Sh FILES
 .Bl -tag -width "simh/run/NAME.pid"
 .It Pa images.json
@@ -112,7 +143,11 @@ the manifest; the
 .Pa ini/
 directory holds the SIMH configurations
 .It Pa images/
-the disks and tapes
+the disks and tapes, unpacked: the copies that are booted
+.It Pa dist/
+a copy of every file of the manifest, used when its source cannot be reached
+.It Pa mirror/
+the downloads as they came, and the disks built from tapes
 .It Pa simh/bin/
 the simulators made by
 .Xr build-simh 1
@@ -124,4 +159,5 @@ the simulator and console ports of an image started with
 0 if the system came up, 1 if not.
 .Sh SEE ALSO
 .Xr fetch 1 ,
-.Xr build-simh 1
+.Xr build-simh 1 ,
+.Xr run3b1 1

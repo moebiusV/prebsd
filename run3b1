@@ -6,13 +6,16 @@
 #
 #   run3b1 [-e freebee|mame] [-f floppy] [-2 disk] [-n] image
 #
-# image is a name from images.json (its disk in images/, fetched by ./fetch)
+# prebsd runs it (prebsd 3b1-robbins -e mame ...), after fetching the image and
+# the ROMs; it is not meant to be started by hand.
+#
+# image is a name from images.json (its disk in images/, fetched by prebsd)
 # or a path to a raw disk image.  The emulator runs on a working copy in
 # work/<name>/, made on the first run and kept after it, so that the pristine
 # image in images/ stays as fetched; -n throws the working copy away and
 # starts again.  -f attaches a floppy (an ImageDisk .IMD or a raw image; a
 # bare file name is looked for in images/), -2 a second hard disk.  The boot
-# ROMs come from the 3b1-roms entry: ./fetch 3b1-roms.
+# ROMs come from the 3b1-roms entry, which prebsd fetches with the image.
 #
 # FreeBee (https://github.com/philpem/freebee) is the default: $FREEBEE or
 # freebee on the PATH.  It reads the disk raw and finds its geometry in the
@@ -58,14 +61,14 @@ for img in json.load(open(sys.argv[2]))['images']:
 PY
 )"
     [ -n "$to" ] || { echo "run3b1: $1: no such image or file" >&2; exit 1; }
-    [ -f "$IMAGES/$to" ] || { echo "run3b1: $IMAGES/$to missing: run ./fetch $1" >&2; exit 1; }
+    [ -f "$IMAGES/$to" ] || { echo "run3b1: $IMAGES/$to missing: run prebsd -f $1" >&2; exit 1; }
     printf '%s\n' "$IMAGES/$to"
 }
 
 hd="$(resolve "$1")"
 rom14="$IMAGES/3b1-rom-14c.bin" rom15="$IMAGES/3b1-rom-15c.bin"
 [ -f "$rom14" ] && [ -f "$rom15" ] || {
-    echo "run3b1: the boot ROMs are missing: run ./fetch 3b1-roms" >&2; exit 1; }
+    echo "run3b1: the boot ROMs are missing: run prebsd -f 3b1-roms" >&2; exit 1; }
 
 name="$(basename "$hd")"; name="${name%.*}"
 dir="$WORK/$name"

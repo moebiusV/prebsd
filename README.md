@@ -32,7 +32,7 @@ looks first.
   * `pdp11/`           V7 (PDP-11) tape -> disk install scripts, plus the
                        `hpuboot`/`rpuboot` boot blocks and their `.s` sources
   * `vax/`             32V (VAX) tape -> disk install scripts
-  * `run3b1`           run an AT&T UNIX PC (3B1) disk in FreeBee or MAME
+  * `run3b1`           the AT&T UNIX PC (3B1) runner prebsd calls (FreeBee or MAME)
   * `imd2raw`          ImageDisk (`.IMD`) floppy -> raw sectors, for filsys
 
 ## The images
@@ -66,15 +66,15 @@ disks are run in an emulator, not simh: FreeBee
 (<https://github.com/philpem/freebee>, the default) or MAME's `3b1` driver.
 
 ```
-./fetch 3b1-roms                 # the boot ROMs (Bitsavers)
-./fetch 3b1-robbins              # a 175 MB disk with the software installed
-./run3b1 3b1-robbins             # FreeBee on a working copy in work/
-./run3b1 -2 3b1-robbins-empty 3b1-robbins     # with a second disk
-./run3b1 -e mame 3b1-vcf         # MAME instead (needs chdman, from mame-tools)
-./run3b1 -f 3b1-351-01.IMD ...   # with a floppy; F11 in FreeBee swaps it
+./prebsd 3b1-robbins             # fetch it and the ROMs; FreeBee on a working copy in work/
+./prebsd 3b1-robbins -2 3b1-robbins-empty     # with a second disk
+./prebsd 3b1-vcf -e mame         # MAME instead (needs chdman, from mame-tools)
+./prebsd -f 3b1-install-3.51     # the install floppies, then:
+./prebsd 3b1-robbins -f 3b1-351-01.IMD        # with a floppy; F11 in FreeBee swaps it
 ```
 
-`run3b1` copies the disk to `work/<name>/` on the first run and uses that copy
+prebsd hands a 3B1 image to `run3b1` (SIMH does not emulate the machine), with
+the options that follow the image name.  It copies the disk to `work/<name>/` on the first run and uses that copy
 from then on, so the fetched image stays as it was (`-n` starts again from it).
 FreeBee's serial port is the pty `work/<name>/serial-pty`.
 
@@ -143,9 +143,18 @@ The 32V disk images (`32v-rp06.disk`, `32v-root.disk`) and the V7 disk image
 were built by this project and are distributed directly from `dist/`.  Both are
 also listed in `images.json` — `v7-bostic` and `32v-disk` (`./fetch` grabs the
 gzip straight from `dist/`) — so they boot without running the install.
-The UNIX PC files are kept in `dist/` too, as fetched (the Bitsavers
-floppies gzipped), so that they survive if their sites go; `images.json` and
-`./fetch` take them from the sites above.
+Every other file of `images.json` has a copy in `dist/` too (as fetched, or
+gzipped), so that it survives if its site goes: the UNIX PC disks, floppies
+and ROMs, the TOPS-10 packs and tape, Xenix, Coherent, System III and V.
+`prebsd` and `./fetch` always ask the source first, so that it gets its
+visit, and use a stashed copy only when the download fails: the one kept in
+`mirror/` from an earlier download, then the one in `dist/`.  Either is
+checked against the manifest's SHA-256 like a fresh download.
+
+Nothing is booted from `dist/`.  The simulators attach the unpacked copy in
+`images/`; when a boot has changed it, the next run sets it aside as
+`NAME.modified` and unpacks a fresh one.  A 3B1 disk is booted from a further
+copy in `work/`.
 
 ## Mounting (mount.filsys)
 

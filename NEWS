@@ -7,6 +7,12 @@ unreleased
     and dist/, linked to their sources.  run3b1 runs a disk in FreeBee or
     MAME on a working copy; imd2raw turns an ImageDisk floppy into raw
     sectors.  fetch and prebsd send a user agent (Bitsavers refuses curl's).
+  * prebsd boots a 3B1 image itself (prebsd 3b1-robbins -e mame ...),
+    through run3b1, which is no longer on the PATH.
+  * The source is asked first; when the download fails, the copy kept in
+    mirror/ and then the one in dist/ is used (the mirror used to be taken
+    before the source).  dist/ now has every file of images.json.
+  * Autotools as in filsys: build-aux/, maintainer mode off, silent rules.
 
 0.2 (2026-08-27)
   * JSON manifest (images.json) with per-image provenance, mount commands and
