@@ -2,6 +2,9 @@ prebsd NEWS
 ==========
 
 unreleased
+  * TOPS-10 (both entries): MTA0 is an input tape (empty on the first boot)
+    and MTA1 the DECUS 10-03 library tape, read-only, fetched from Trailing
+    Edge and stashed in dist/: the oracle imp72 compiles against.
   * The AT&T UNIX PC (3B1): five hard disks (Arnold Robbins, David Gesswein),
     the 3.51 install floppies and the boot ROMs (Bitsavers) in images.json
     and dist/, linked to their sources.  run3b1 runs a disk in FreeBee or

@@ -58,8 +58,8 @@ rather than crawling the tree file-by-file.
 | `32v`            | 32V tape, install| yes | yes | prebsd runs `vax/tdcopy.py`, `vax/install32v.py` when the disk is missing |
 | `32v-disk`       | 32V, RP06, VAX   | yes | yes | `unix` at `file :`               |
 | `32v-disk-original` | 32V, RP06, as built | yes | yes | not booted: the disk before repair, for fsck |
-| `tops10-603-ka`  | TOPS-10 6.03, 4 RP03, KA10 | — | no | `SYSTEM` -> `SCHED` -> date (see `pdp10/README.md`) |
-| `tops10-603-ki`  | TOPS-10 6.03, 4 RP03, KI10 | — | no | same; disks made by `pdp10/install-ki.sh`, or taken from `dist/` |
+| `tops10-603-ka`  | TOPS-10 6.03, 4 RP03, KA10 | — | no | `SYSTEM` -> `SCHED` -> date (see `pdp10/README.md`); MTA0 an input tape, MTA1 the DECUS 10-03 tape: imp72's oracle |
+| `tops10-603-ki`  | TOPS-10 6.03, 4 RP03, KI10 | — | no | same, with the same tapes; disks made by `pdp10/install-ki.sh`, or taken from `dist/` |
 
 ## AT&T UNIX PC (3B1)
 
@@ -134,6 +134,7 @@ Where each image came from, who made it, and the page it was fetched from:
 | 32V (tape) | TUHS / Caldera | 32V distribution tape | <https://www.tuhs.org/Archive/> |
 | TOPS-10 6.03 KA10 (4 RP03) | PiDP-10 project, from Richard Cornwell's tapes | <https://obsolescence.dev/pidp10-sw/tops603ka.zip> | <https://obsolescence.dev/pdp10.html> |
 | TOPS-10 6.03 KI10 (system tape) | Richard Cornwell | <https://sky-visions.com/dec/tops603/tapes/kidp_system.tap.bz2> | <https://sky-visions.com/dec/tops10.shtml> |
+| DECUS 10 library tape 3 (IMP72 and others) | DECUS; imaged by Trailing Edge | <https://pdp-10.trailing-edge.com/tapes/decuslib10-03.tap.bz2> | <https://pdp-10.trailing-edge.com/> |
 | UNIX PC 3.51 disks (`3b1-robbins`, `-full`, `-empty`) | Arnold Robbins | <https://www.skeeve.com/3b1/all-sw+fixdisk-hd.img.gz>, <https://www.skeeve.com/3b1/full+lots-sw.img.gz>, <https://www.skeeve.com/3b1/big-empty.img.gz> | <https://www.skeeve.com/3b1/> |
 | UNIX PC 3.51 disk (`3b1-vcf`) | David Gesswein, for the Vintage Computer Federation museum | <http://www.pdp8online.com/3b1/3b1-hd.zip> | <http://www.pdp8online.com/3b1/demos.shtml> |
 | UNIX PC 3.51 install floppies | AT&T; imaged for Bitsavers | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> (`01_` to `12_*.IMD`) | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> |

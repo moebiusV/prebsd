@@ -456,7 +456,7 @@
     },
     {
       "name": "tops10-603-ka",
-      "description": "TOPS-10 6.03, four RP03 packs, PDP-10 KA10 (no floating conversion instructions)",
+      "description": "TOPS-10 6.03, four RP03 packs, PDP-10 KA10 (no floating conversion instructions); with the DECUS 10-03 tape (IMP72) and an input tape: the imp72 oracle",
       "provenance": "PiDP-10 project (obsolescence.dev), built from Richard Cornwell's tapes",
       "os": "tops10",
       "simh": "pdp10-ka",
@@ -490,12 +490,17 @@
           "from": "ka_dskb3.rp3",
           "to": "ka_dskb3.rp3",
           "sha256": "ad55374ee68936fe06ff8e8c584f11ea3216a9b6c10d5c6322c9f376b73e0782"
+        },
+        {
+          "url": "https://pdp-10.trailing-edge.com/tapes/decuslib10-03.tap.bz2",
+          "to": "decuslib10-03.tap",
+          "sha256": "2691cd9e4a06f4241e151af47346e8da4b4091f6c56d3dfdd1e42b9742f8d7d8"
         }
       ]
     },
     {
       "name": "tops10-603-ki",
-      "description": "TOPS-10 6.03, four RP03 packs, PDP-10 KI10 (floating point: FLTR, FIX); disks built by pdp10/install-ki.sh",
+      "description": "TOPS-10 6.03, four RP03 packs, PDP-10 KI10 (floating point: FLTR, FIX); disks built by pdp10/install-ki.sh; with the DECUS 10-03 tape and an input tape: the imp72 oracle",
       "provenance": "Richard Cornwell's pre-built system tape kidp_system.tap, restored to disks by pdp10/install-ki.sh",
       "os": "tops10",
       "simh": "pdp10-ki",
@@ -512,6 +517,11 @@
           "url": "https://sky-visions.com/dec/tops603/tapes/kidp_system.tap.bz2",
           "to": "ki-system.tap",
           "sha256": "dde75230227b40c94b0169fcbc2c7e0e8ffed70b8eea59e6945f248c113c1d91"
+        },
+        {
+          "url": "https://pdp-10.trailing-edge.com/tapes/decuslib10-03.tap.bz2",
+          "to": "decuslib10-03.tap",
+          "sha256": "2691cd9e4a06f4241e151af47346e8da4b4091f6c56d3dfdd1e42b9742f8d7d8"
         }
       ]
     },
