@@ -103,7 +103,7 @@ dl() {  # dl URL FROM TO SHA256
         cp "$mir/$to--$base" "$tmp"
     else
         echo "  fetch $base -> $to"
-        if curl -L --fail --retry 3 -o "$tmp" "$url"; then
+        if curl -L --fail --retry 3 -A prebsd-fetch -o "$tmp" "$url"; then
             cp "$tmp" "$mir/$to--$base.part" && mv "$mir/$to--$base.part" "$mir/$to--$base"
         else
             rm -f "$tmp"
@@ -169,7 +169,16 @@ else
 fi
 
 ini="$(jini "$name")"
-if [ -n "$ini" ]; then
+emu="$(python3 - "$name" <<'PY'
+import json, sys
+for img in json.load(open('images.json'))['images']:
+    if img['name'] == sys.argv[1]:
+        print(img.get('emulator', ''))
+PY
+)"
+if [ "$emu" = "3b1" ]; then
+    echo "done.  run with: ./run3b1 $name   (or ./run3b1 -e mame $name)"
+elif [ -n "$ini" ]; then
     case "$ini" in
         */*) echo "done.  boot with: ./prebsd $ini" ;;
         *)   echo "done.  boot with: ./prebsd ini/$ini" ;;

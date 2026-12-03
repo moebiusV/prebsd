@@ -1,0 +1,138 @@
+#!/bin/sh
+# Copyright (c) 2026 David Walther
+# SPDX-License-Identifier: ISC
+#
+# run3b1 - run an AT&T UNIX PC (3B1, 7300) disk image in FreeBee or MAME.
+#
+#   run3b1 [-e freebee|mame] [-f floppy] [-2 disk] [-n] image
+#
+# image is a name from images.json (its disk in images/, fetched by ./fetch)
+# or a path to a raw disk image.  The emulator runs on a working copy in
+# work/<name>/, made on the first run and kept after it, so that the pristine
+# image in images/ stays as fetched; -n throws the working copy away and
+# starts again.  -f attaches a floppy (an ImageDisk .IMD or a raw image; a
+# bare file name is looked for in images/), -2 a second hard disk.  The boot
+# ROMs come from the 3b1-roms entry: ./fetch 3b1-roms.
+#
+# FreeBee (https://github.com/philpem/freebee) is the default: $FREEBEE or
+# freebee on the PATH.  It reads the disk raw and finds its geometry in the
+# volume home block.  MAME's 3b1 driver (-e mame; $MAME or mame on the PATH)
+# wants its hard disk as a CHD, which chdman makes from the working copy with
+# the geometry the home block records.
+set -eu
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+IMAGES="$HERE/images"
+WORK="${PREBSD_WORK:-$HERE/work}"
+
+usage() {
+    echo "usage: run3b1 [-e freebee|mame] [-f floppy] [-2 disk] [-n] image" >&2
+    exit 2
+}
+
+emu=freebee floppy= disk2= fresh=
+while getopts e:f:2:n c; do
+    case $c in
+        e) emu=$OPTARG ;;
+        f) floppy=$OPTARG ;;
+        2) disk2=$OPTARG ;;
+        n) fresh=1 ;;
+        *) usage ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 1 ] || usage
+case $emu in freebee|mame) ;; *) usage ;; esac
+
+# A name from images.json -> the first file it fetches; anything else is a path.
+resolve() {
+    case $1 in
+        */*) printf '%s\n' "$1"; return ;;
+    esac
+    [ -f "$IMAGES/$1" ] && { printf '%s\n' "$IMAGES/$1"; return; }
+    to="$(python3 - "$1" "$HERE/images.json" <<'PY'
+import json, sys
+for img in json.load(open(sys.argv[2]))['images']:
+    if img['name'] == sys.argv[1] and img.get('files'):
+        print(img['files'][0]['to'])
+PY
+)"
+    [ -n "$to" ] || { echo "run3b1: $1: no such image or file" >&2; exit 1; }
+    [ -f "$IMAGES/$to" ] || { echo "run3b1: $IMAGES/$to missing: run ./fetch $1" >&2; exit 1; }
+    printf '%s\n' "$IMAGES/$to"
+}
+
+hd="$(resolve "$1")"
+rom14="$IMAGES/3b1-rom-14c.bin" rom15="$IMAGES/3b1-rom-15c.bin"
+[ -f "$rom14" ] && [ -f "$rom15" ] || {
+    echo "run3b1: the boot ROMs are missing: run ./fetch 3b1-roms" >&2; exit 1; }
+
+name="$(basename "$hd")"; name="${name%.*}"
+dir="$WORK/$name"
+[ -n "$fresh" ] && rm -rf "${dir:?}"
+mkdir -p "$dir"
+[ -f "$dir/hd.img" ] || cp "$hd" "$dir/hd.img"
+if [ -n "$disk2" ]; then
+    d2="$(resolve "$disk2")"
+    [ -f "$dir/hd2.img" ] || cp "$d2" "$dir/hd2.img"
+fi
+fl=
+if [ -n "$floppy" ]; then
+    fl="$(resolve "$floppy")"
+    case $fl in *.IMD|*.imd) ext=IMD ;; *) ext=img ;; esac
+    cp "$fl" "$dir/floppy.$ext"     # a floppy is written to: work on a copy
+    fl="$dir/floppy.$ext"
+fi
+
+# cylinders/heads/sectors from the volume home block (big-endian, at 14).
+geometry() {
+    python3 -I - "$1" <<'PY'
+import struct, sys
+b = open(sys.argv[1], 'rb').read(20)
+if b[:4] != b'UQVQ':
+    sys.exit("run3b1: %s: no UNIX PC volume home block" % sys.argv[1])
+c, h, s = struct.unpack('>HHH', b[14:20])
+print(c, h, s)
+PY
+}
+set -- $(geometry "$dir/hd.img")
+cyls=$1 heads=$2 sects=$3
+
+case $emu in
+freebee)
+    {
+        echo "[hard_disk]"
+        echo "	disk1 = \"$dir/hd.img\""
+        [ -f "$dir/hd2.img" ] && echo "	disk2 = \"$dir/hd2.img\""
+        echo "	heads = $heads"
+        echo "	sectors_per_track = $sects"
+        if [ -n "$fl" ]; then
+            echo "[floppy]"
+            echo "	disk = \"$fl\""
+        fi
+        echo "[roms]"
+        echo "	rom_14c = \"$rom14\""
+        echo "	rom_15c = \"$rom15\""
+        echo "[serial]"
+        echo "	symlink = \"serial-pty\""
+    } > "$dir/.freebee.toml"
+    cd "$dir"     # freebee reads ./.freebee.toml
+    echo "run3b1: FreeBee on $dir (serial port: $dir/serial-pty; F11 swaps the floppy)"
+    exec "${FREEBEE:-freebee}"
+    ;;
+mame)
+    mame="${MAME:-mame}"
+    command -v chdman >/dev/null || { echo "run3b1: chdman (mame-tools) is needed" >&2; exit 1; }
+    mkdir -p "$dir/roms/3b1"
+    cp "$rom14" "$dir/roms/3b1/72-00616.14c"
+    cp "$rom15" "$dir/roms/3b1/72-00617.15c"
+    if [ ! -f "$dir/hd.chd" ] || [ "$dir/hd.img" -nt "$dir/hd.chd" ]; then
+        chdman createhd -f -i "$dir/hd.img" -o "$dir/hd.chd" -chs "$cyls,$heads,$sects" -ss 512
+    fi
+    set -- -rompath "$dir/roms" -hard "$dir/hd.chd"
+    [ -n "$fl" ] && set -- "$@" -flop "$fl"
+    cd "$dir"
+    echo "run3b1: MAME 3b1 on $dir"
+    exec "$mame" 3b1 "$@"
+    ;;
+esac

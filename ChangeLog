@@ -8,6 +8,8 @@ prebsd ChangeLog
 
 The authoritative history is the git log.  Summary:
 
+  2026-12-02  The AT&T UNIX PC: images, run3b1 (FreeBee, MAME), imd2raw,
+              their man pages; fetch/prebsd user agent.
   2026-08-27  Added V4/V5 and 32V to the manifest; converted it to JSON with
               provenance, mount commands and sha256 checksums; fetch skips or
               re-downloads by checksum and keeps mismatched files for

@@ -23,6 +23,9 @@ Build: a C compiler, libcurl, json-c.  Runtime:
   - curl (fetch)
   - simh with the `pdp11` simulator (V4-V7); 32V additionally needs `vax780`
     (the default Debian `simh` builds only MicroVAX, so compile `vax780`)
+  - for the AT&T UNIX PC (run3b1), optional: FreeBee
+    (https://github.com/philpem/freebee, SDL2), or MAME with its 3b1 driver
+    and chdman (Debian: mame, mame-tools)
 
 How the Build Works
 -------------------

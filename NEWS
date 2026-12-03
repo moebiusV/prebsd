@@ -1,6 +1,13 @@
 prebsd NEWS
 ==========
 
+unreleased
+  * The AT&T UNIX PC (3B1): five hard disks (Arnold Robbins, David Gesswein),
+    the 3.51 install floppies and the boot ROMs (Bitsavers) in images.json
+    and dist/, linked to their sources.  run3b1 runs a disk in FreeBee or
+    MAME on a working copy; imd2raw turns an ImageDisk floppy into raw
+    sectors.  fetch and prebsd send a user agent (Bitsavers refuses curl's).
+
 0.2 (2026-08-27)
   * JSON manifest (images.json) with per-image provenance, mount commands and
     sha256 checksums; fetch skips or re-downloads by checksum and keeps a

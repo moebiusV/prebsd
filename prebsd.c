@@ -262,6 +262,8 @@ static int download(const char *url, const char *from, const char *to, const cha
 		}
 		curl_easy_setopt(c, CURLOPT_URL, url);
 		curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+		/* Bitsavers refuses libcurl's default agent; a plain name is let in. */
+		curl_easy_setopt(c, CURLOPT_USERAGENT, "prebsd-fetch");
 		curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
 		curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, write_file_cb);
 		curl_easy_setopt(c, CURLOPT_WRITEDATA, f);

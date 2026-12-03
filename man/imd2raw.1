@@ -1,0 +1,35 @@
+.TH IMD2RAW 1 "December 2026" "prebsd" "User Commands"
+.SH NAME
+imd2raw \- turn an ImageDisk floppy image into a raw sector image
+.SH SYNOPSIS
+.B imd2raw
+.RB [ \-v ]
+.I in.IMD out.img
+.SH DESCRIPTION
+Emulators read ImageDisk
+.RB ( .IMD )
+files directly; a program that reads the filesystem on a floppy, such as
+.BR fsck.filsys ,
+wants its sectors in order.
+.B imd2raw
+writes each track's sectors in ascending sector number, cylinder by cylinder
+and head by head.  A sector the image has no data for is written as zeroes
+and counted on standard error.
+.PP
+The format is Dave Dunfield's ImageDisk: an ASCII header ended by 0x1A, then
+for each track its mode, cylinder, head, sector count and size code, the
+sector numbering map, optional cylinder and head maps (head bits 7 and 6),
+and one record per sector, whose first byte is 0 for no data, odd for the
+sector's bytes, or even for one byte that fills it.
+.SH OPTIONS
+.TP
+.B \-v
+Print each track's layout.
+.SH EXAMPLES
+.nf
+\&./imd2raw images/3b1\-351\-02.IMD floppy.img
+\&fsck.filsys \-n floppy.img
+.fi
+.SH SEE ALSO
+.BR run3b1 (1),
+.BR fsck.filsys (1)

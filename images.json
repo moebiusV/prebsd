@@ -470,6 +470,189 @@
           "sha256": "dde75230227b40c94b0169fcbc2c7e0e8ffed70b8eea59e6945f248c113c1d91"
         }
       ]
+    },
+    {
+      "name": "3b1-roms",
+      "description": "AT&T 3B1 boot ROMs (14C, 15C), needed by run3b1",
+      "provenance": "Philip Pemberton, imaged 2010 (Bitsavers)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "http://bitsavers.org/pdf/att/3b1/firmware/3b1_roms.zip",
+          "from": "14C 72-00616.bin",
+          "to": "3b1-rom-14c.bin",
+          "sha256": "2014f0e7cc6b4744d116882bd3e34b96861b6c1f3221166185f82fe111c4aea3"
+        },
+        {
+          "url": "http://bitsavers.org/pdf/att/3b1/firmware/3b1_roms.zip",
+          "from": "15C 72-00617.bin",
+          "to": "3b1-rom-15c.bin",
+          "sha256": "21e0df217a0435a45570c9bc6efcf4fde4ca16588fabb24bce147f09600aced2"
+        }
+      ],
+      "mount": []
+    },
+    {
+      "name": "3b1-robbins",
+      "description": "AT&T UNIX PC 3.51, 175 MB disk: Foundation, FIXDISK 2.0, development, documentation, curses, encryption",
+      "provenance": "Arnold Robbins",
+      "ini": "",
+      "emulator": "3b1",
+      "boot": "",
+      "cc": true,
+      "src": false,
+      "files": [
+        {
+          "url": "https://www.skeeve.com/3b1/all-sw+fixdisk-hd.img.gz",
+          "to": "3b1-robbins-allsw-hd.img",
+          "sha256": "ec556600b6f28e835d6329b8cc3a1a6a99ed15fe1c3b7fb9c1fe71785fec0c73"
+        }
+      ],
+      "mount": [
+        "mount.filsys 3b1-robbins-allsw-hd.img mnt"
+      ]
+    },
+    {
+      "name": "3b1-robbins-full",
+      "description": "AT&T UNIX PC 3.51, 175 MB disk: as 3b1-robbins plus many added programs",
+      "provenance": "Arnold Robbins",
+      "ini": "",
+      "emulator": "3b1",
+      "boot": "",
+      "cc": true,
+      "src": false,
+      "files": [
+        {
+          "url": "https://www.skeeve.com/3b1/full+lots-sw.img.gz",
+          "to": "3b1-robbins-full-hd.img",
+          "sha256": "4fbb7bc7e3807b90a147d78741e2da233e35545877966d1292ef38ffa0c48179"
+        }
+      ],
+      "mount": [
+        "mount.filsys 3b1-robbins-full-hd.img mnt"
+      ]
+    },
+    {
+      "name": "3b1-robbins-empty",
+      "description": "AT&T UNIX PC, 175 MB disk with an empty filesystem, for a second drive",
+      "provenance": "Arnold Robbins",
+      "ini": "",
+      "emulator": "3b1",
+      "boot": "",
+      "cc": true,
+      "src": false,
+      "files": [
+        {
+          "url": "https://www.skeeve.com/3b1/big-empty.img.gz",
+          "to": "3b1-robbins-empty-hd.img",
+          "sha256": "11e3b1cad5a4d17cfcfde55a9fe6c4471e5a6cffb38b271cffe5caec94311293"
+        }
+      ],
+      "mount": [
+        "mount.filsys 3b1-robbins-empty-hd.img mnt"
+      ]
+    },
+    {
+      "name": "3b1-vcf",
+      "description": "AT&T UNIX PC 3.51, 67 MB Miniscribe disk made for the VCF museum's UNIX PC",
+      "provenance": "David Gesswein",
+      "ini": "",
+      "emulator": "3b1",
+      "boot": "",
+      "cc": true,
+      "src": false,
+      "files": [
+        {
+          "url": "http://www.pdp8online.com/3b1/3b1-hd.zip",
+          "from": "3b1-hd.img",
+          "to": "3b1-vcf-hd.img",
+          "sha256": "a15c1044f28795b8b6efc69375212960ee25542895716a9e54ea57623b26d445"
+        }
+      ],
+      "mount": [
+        "mount.filsys 3b1-vcf-hd.img mnt"
+      ]
+    },
+    {
+      "name": "3b1-install-3.51",
+      "description": "AT&T UNIX PC 3.51 install floppies (diagnostics, boot, Foundation Set 1-12), ImageDisk",
+      "provenance": "Bitsavers; disk 08 without phinit by Arnold Robbins",
+      "ini": "",
+      "emulator": "3b1",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/01_Diagnosic_Disk_Ver_3.51.IMD",
+          "to": "3b1-351-01.IMD",
+          "sha256": "dcc913a2599da942218087e68efa64d3424c3f745245022f8f4b0ebeccfb5eda"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/02_Floppy_Boot_Disk_Version_3.51.IMD",
+          "to": "3b1-351-02.IMD",
+          "sha256": "44666be2a2eff8d3831e81c816fa7222039c6ba13a00d7a951a437f4c442a545"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/03_Floppy_File_System_Ver_3.51.IMD",
+          "to": "3b1-351-03.IMD",
+          "sha256": "f8363b2bf3659a7e8878058dcfcbe05d9597b51cc6043fdab8d14c3930de93e1"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/04_Hard_Disk_Boot_Ver_3.51.IMD",
+          "to": "3b1-351-04.IMD",
+          "sha256": "7dacad3b825eae7bc90534f806c320da03610cf4743c1bb3d86578f9689f171a"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/05_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-05.IMD",
+          "sha256": "248e60307c2e5c36b61836b833143784be7163cada6f1b4165627ea8b53f5a91"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/06_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-06.IMD",
+          "sha256": "00998396cc51c60bd91bc32443ea14f6ff90cc890e63f4a0939b0ecf02d2ffdc"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/07_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-07.IMD",
+          "sha256": "4ecd018c290a28e0bb8a8398249fa0d8e5fb86b68a16fecb13c28bc8b761e200"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/08_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-08.IMD",
+          "sha256": "97df07d9e4b526e45ccc5a315c1dcafe53ef6335cb4d501dcb7724ffc07ebc76"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/09_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-09.IMD",
+          "sha256": "9384fc586075a1e4d07112b2876ab8a7706fd15ebf8ed091efffbe6f5d2999db"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/10_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-10.IMD",
+          "sha256": "a191793de8b395b9733566b568bc7f11385e2d60ec5881a7e51e497acedc99ab"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/11_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-11.IMD",
+          "sha256": "87f87145fb576d42ba5cba3c52d0e08ea4d00f41d017de62c6b350539244098c"
+        },
+        {
+          "url": "http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/12_Foundation_Set_Ver_3.51.IMD",
+          "to": "3b1-351-12.IMD",
+          "sha256": "135214ac47305606bd5b8dcfe3e7ac4f932b56cfad951e22f5a21e0eaf86be11"
+        },
+        {
+          "url": "https://www.skeeve.com/3b1/os-install/08_Foundation_Set_Ver_3.51_no_phinit.IMD.gz",
+          "to": "3b1-351-08-no-phinit.IMD",
+          "sha256": "abae1aa6111baa98e187f688097e25e0d4ef323c6f443d7ba4704528991547ad"
+        }
+      ],
+      "mount": []
     }
   ]
 }

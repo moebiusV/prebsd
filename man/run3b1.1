@@ -1,0 +1,80 @@
+.TH RUN3B1 1 "December 2026" "prebsd" "User Commands"
+.SH NAME
+run3b1 \- run an AT&T UNIX PC (3B1) disk image in FreeBee or MAME
+.SH SYNOPSIS
+.B run3b1
+.RB [ \-e
+.BR freebee | mame ]
+.RB [ \-f
+.IR floppy ]
+.RB [ \-2
+.IR disk ]
+.RB [ \-n ]
+.I image
+.SH DESCRIPTION
+.B run3b1
+starts an emulated AT&T UNIX PC (3B1, 7300) on a hard-disk image.
+.I image
+is a name from
+.B images.json
+(the disk
+.B fetch
+put in
+.BR images/ )
+or the path of a raw disk image with a UNIX PC volume home block.
+.PP
+The emulator runs on a working copy in
+.BI work/ name /\c
+, made on the first run and kept after it, so that the image in
+.B images/
+stays as it was fetched.  The disk's geometry is read from its volume home
+block.  The boot ROMs come from the
+.B 3b1\-roms
+entry:
+.BR "fetch 3b1\-roms" .
+.SH OPTIONS
+.TP
+.BR \-e " freebee" | mame
+The emulator.  FreeBee (the default; the program named by
+.BR $FREEBEE ,
+or
+.B freebee
+on the path) reads the disk raw; its serial port is the pty
+.BI work/ name /serial\-pty\c
+, and F11 swaps the floppy.  MAME's
+.B 3b1
+driver (the program named by
+.BR $MAME ,
+or
+.BR mame )
+wants the disk as a CHD, which
+.BR chdman (1)
+makes from the working copy.  The two keep separate copies: what is written
+under MAME stays in the CHD.
+.TP
+.BI \-f " floppy"
+Attach a floppy: an ImageDisk
+.B .IMD
+file or a raw image.  A bare name is looked for in
+.BR images/ .
+The emulator works on a copy.
+.TP
+.BI \-2 " disk"
+Attach a second hard disk, as with
+.IR image .
+.TP
+.B \-n
+Throw the working copy away and start from the fetched image.
+.SH EXAMPLES
+.nf
+\&./fetch 3b1\-roms; ./fetch 3b1\-robbins
+\&./run3b1 3b1\-robbins
+\&./run3b1 \-2 3b1\-robbins\-empty 3b1\-robbins
+\&./run3b1 \-e mame 3b1\-vcf
+.fi
+.SH SEE ALSO
+.BR fetch (1),
+.BR imd2raw (1),
+.BR freebee (1),
+.BR mame (6),
+.BR mount.filsys (8)

@@ -32,6 +32,8 @@ looks first.
   * `pdp11/`           V7 (PDP-11) tape -> disk install scripts, plus the
                        `hpuboot`/`rpuboot` boot blocks and their `.s` sources
   * `vax/`             32V (VAX) tape -> disk install scripts
+  * `run3b1`           run an AT&T UNIX PC (3B1) disk in FreeBee or MAME
+  * `imd2raw`          ImageDisk (`.IMD`) floppy -> raw sectors, for filsys
 
 ## The images
 
@@ -56,6 +58,46 @@ rather than crawling the tree file-by-file.
 | `32v-disk`       | 32V, RP06, VAX   | yes | yes | —                                |
 | `tops10-603-ka`  | TOPS-10 6.03, 4 RP03, KA10 | — | no | `SYSTEM` -> `SCHED` -> date (see `pdp10/README.md`) |
 | `tops10-603-ki`  | TOPS-10 6.03, 4 RP03, KI10 | — | no | same; disks made by `pdp10/install-ki.sh` |
+
+## AT&T UNIX PC (3B1)
+
+The UNIX PC (AT&T 3B1 and 7300, 1985) ran AT&T's System V on a 68010.  Its
+disks are run in an emulator, not simh: FreeBee
+(<https://github.com/philpem/freebee>, the default) or MAME's `3b1` driver.
+
+```
+./fetch 3b1-roms                 # the boot ROMs (Bitsavers)
+./fetch 3b1-robbins              # a 175 MB disk with the software installed
+./run3b1 3b1-robbins             # FreeBee on a working copy in work/
+./run3b1 -2 3b1-robbins-empty 3b1-robbins     # with a second disk
+./run3b1 -e mame 3b1-vcf         # MAME instead (needs chdman, from mame-tools)
+./run3b1 -f 3b1-351-01.IMD ...   # with a floppy; F11 in FreeBee swaps it
+```
+
+`run3b1` copies the disk to `work/<name>/` on the first run and uses that copy
+from then on, so the fetched image stays as it was (`-n` starts again from it).
+FreeBee's serial port is the pty `work/<name>/serial-pty`.
+
+| name                | system                                  | contents |
+|---------------------|-----------------------------------------|----------|
+| `3b1-robbins`       | UNIX PC 3.51, 1400/16/17 (175 MB)       | Foundation, FIXDISK 2.0, development, documentation, curses, encryption |
+| `3b1-robbins-full`  | the same                                | the above and many programs added |
+| `3b1-robbins-empty` | the same                                | an empty filesystem, for a second disk |
+| `3b1-vcf`           | UNIX PC 3.51, 1024/8/17 (67 MB)         | the VCF museum's UNIX PC: demonstrations, accounts tutor, install, demo, games, root |
+| `3b1-install-3.51`  | 12 install floppies, 40/2/10, ImageDisk | diagnostics, boot, Foundation Set 1-12; disk 08 also without `phinit` |
+| `3b1-roms`          | boot ROMs 14C and 15C                   | needed by both emulators |
+
+Every disk carries a UNIX PC volume home block; filsys reads the filesystem
+in its slice with no options (`fsck.filsys -n images/3b1-robbins-allsw-hd.img`,
+`mount.filsys images/3b1-vcf-hd.img mnt`).  The floppies are ImageDisk files,
+which the emulators read; `./imd2raw` makes a raw copy for filsys.  Disks 01-04
+are filesystems; 05-12 are one `cpio` archive across the set.  The Foundation
+disk 08 from Bitsavers stops the emulated machine short of a full boot; use
+`3b1-351-08-no-phinit.IMD` (FreeBee's README).
+
+Two other files on the VCF page are not taken: the image for Gesswein's MFM
+disk emulator (`3b1-emufile_a.gz`, the same disk in another form) and a tar
+of its files (`3b1.tgz`).
 
 ## Notes
 
@@ -90,12 +132,20 @@ Where each image came from, who made it, and the page it was fetched from:
 | 32V (tape) | TUHS / Caldera | 32V distribution tape | <https://www.tuhs.org/Archive/> |
 | TOPS-10 6.03 KA10 (4 RP03) | PiDP-10 project, from Richard Cornwell's tapes | <https://obsolescence.dev/pidp10-sw/tops603ka.zip> | <https://obsolescence.dev/pdp10.html> |
 | TOPS-10 6.03 KI10 (system tape) | Richard Cornwell | <https://sky-visions.com/dec/tops603/tapes/kidp_system.tap.bz2> | <https://sky-visions.com/dec/tops10.shtml> |
+| UNIX PC 3.51 disks (`3b1-robbins`, `-full`, `-empty`) | Arnold Robbins | <https://www.skeeve.com/3b1/all-sw+fixdisk-hd.img.gz>, <https://www.skeeve.com/3b1/full+lots-sw.img.gz>, <https://www.skeeve.com/3b1/big-empty.img.gz> | <https://www.skeeve.com/3b1/> |
+| UNIX PC 3.51 disk (`3b1-vcf`) | David Gesswein, for the Vintage Computer Federation museum | <http://www.pdp8online.com/3b1/3b1-hd.zip> | <http://www.pdp8online.com/3b1/demos.shtml> |
+| UNIX PC 3.51 install floppies | AT&T; imaged for Bitsavers | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> (`01_` to `12_*.IMD`) | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> |
+| UNIX PC 3.51 Foundation disk 08 without `phinit` | Arnold Robbins | <https://www.skeeve.com/3b1/os-install/08_Foundation_Set_Ver_3.51_no_phinit.IMD.gz> | <https://www.skeeve.com/3b1/os-install/index.html> |
+| UNIX PC boot ROMs | AT&T; imaged by Philip Pemberton | <http://bitsavers.org/pdf/att/3b1/firmware/3b1_roms.zip> | <http://bitsavers.org/pdf/att/3b1/firmware/> |
 
 The 32V disk images (`32v-rp06.disk`, `32v-root.disk`) and the V7 disk image
 (`v7-bostic.disk`, built by `pdp11/installv7.py` from the Keith Bostic tape)
 were built by this project and are distributed directly from `dist/`.  Both are
 also listed in `images.json` — `v7-bostic` and `32v-disk` (`./fetch` grabs the
 gzip straight from `dist/`) — so they boot without running the install.
+The UNIX PC files are kept in `dist/` too, as fetched (the Bitsavers
+floppies gzipped), so that they survive if their sites go; `images.json` and
+`./fetch` take them from the sites above.
 
 ## Mounting (mount.filsys)
 
