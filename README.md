@@ -101,6 +101,19 @@ Two other files on the VCF page are not taken: the image for Gesswein's MFM
 disk emulator (`3b1-emufile_a.gz`, the same disk in another form) and a tar
 of its files (`3b1.tgz`).
 
+`dist/3b1-s4load.silent.gz` is the UNIX PC 3.51 boot loader, the program the
+boot ROM reads from a disk's loader area and runs.  The 3.51 source tree has
+only empty placeholders for it (`/usr/lib/iv/s4load.silent`, `s4load.verbose`),
+so it was taken from the disks: the loader area of every hard disk above
+(Robbins's three and the VCF museum's, logical blocks 2 to 24) and of install
+floppies 01 to 04 (blocks 1 to 23) holds the same 23 blocks, SHA-256 in
+`dist/SHA256SUMS`.  That the floppies were made with an `sl` description,
+which names `s4load.silent`, and that `/usr/lib/iv/loader` is a link to it,
+say it is the silent loader; no copy of the verbose one has been found.  With
+it, filsys writes a bootable UNIX PC label:
+`disklabel.filsys -d seagate4051 -b s4load.silent disk.img` (or `-d FD10sl` for
+a boot floppy), as `iv -i` does.
+
 ## Notes
 
 * simh must not run while the disk is mounted by `filsys`.  Stage files with
