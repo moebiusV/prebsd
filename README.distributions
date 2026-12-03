@@ -32,7 +32,10 @@ How the Build Works
 
     ./configure && make && make install
 
-`configure` is shipped, so autoconf/automake are not needed to build.
+`configure` and `Makefile.in` are shipped, so autoconf/automake are not
+needed to build, and maintainer mode is off so that make never tries to
+regenerate them.  (To build from a git checkout after editing `configure.ac`
+or `Makefile.am`, run `autoreconf -i` first; `make distcheck` needs it too.)
 
 Install layout (default prefix `/usr/local`):
 

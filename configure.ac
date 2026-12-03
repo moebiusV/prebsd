@@ -4,7 +4,13 @@
 AC_PREREQ([2.69])
 AC_INIT([prebsd], [0.1], [david@clearbrookdistillery.com])
 AC_CONFIG_SRCDIR([prebsd.c])
-AM_INIT_AUTOMAKE([foreign])
+AC_CONFIG_AUX_DIR([build-aux])
+AM_INIT_AUTOMAKE([-Wall foreign])
+# configure and Makefile.in are committed so that a checkout builds with no
+# autotools; aclocal.m4 is not.  Maintainer mode off keeps make from trying to
+# regenerate them (./configure --enable-maintainer-mode turns it back on).
+AM_MAINTAINER_MODE([disable])
+AM_SILENT_RULES([yes])
 AC_PROG_CC
 AC_PROG_LN_S
 PKG_CHECK_MODULES([CURL], [libcurl])
