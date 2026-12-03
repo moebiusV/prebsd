@@ -2,6 +2,13 @@ prebsd NEWS
 ==========
 
 unreleased
+  * The UNIX PC 3.51 boot loader, s4load.silent, is in dist/, taken from
+    the loader area of the 3B1 disks and install floppies (all hold the
+    same one).  With it filsys's disklabel.filsys -b writes a disk that
+    boots: a 3.51 root moved to another track under a label and loader
+    from disklabel.filsys came up to the login prompt in FreeBee.
+  * prebsd boots a 3B1 disk from a single-image .json manifest, which
+    needs no ini; run3b1 is handed the disk itself.
   * TOPS-10 (both entries): MTA0 is an input tape (empty on the first boot)
     and MTA1 the DECUS 10-03 library tape, read-only, fetched from Trailing
     Edge and stashed in dist/: the oracle imp72 compiles against.

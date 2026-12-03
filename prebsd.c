@@ -890,11 +890,13 @@ int main(int argc, char **argv)
 		}
 		load_image(o, &im);
 		json_object_put(o);
-		if (!im.ini) {
+		/* a 3B1 image runs on run3b1, not simh, and has no ini */
+		int is3b1 = im.emulator && strcmp(im.emulator, "3b1") == 0;
+		if (!im.ini && !is3b1) {
 			fprintf(stderr, "prebsd: %s has no ini\n", target);
 			return 1;
 		}
-		ini = strdup(im.ini);              /* as is: relative to the current directory */
+		ini = strdup(im.ini ? im.ini : "");  /* as is: relative to the current directory */
 		if (!im.name)
 			im.name = strdup(basename((char *)target));
 	} else if (endswith(target, ".ini")) {
@@ -951,7 +953,9 @@ int main(int argc, char **argv)
 		av[0] = "./run3b1";
 		for (int i = 0; i < n; i++)
 			av[1 + i] = argv[optind + 1 + i];
-		av[1 + n] = im.name;
+		/* its disk, the first file, which run3b1 finds in images/ (a name only
+		 * images.json knows would not do for a .json manifest) */
+		av[1 + n] = im.nfiles ? im.to[0] : im.name;
 		execv(av[0], av);
 		perror("prebsd: ./run3b1");
 		return 1;

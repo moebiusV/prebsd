@@ -1,5 +1,11 @@
 2026-12-03  David Walther
 
+	* prebsd.c (main): a .json manifest of a 3B1 image needs no ini;
+	run3b1 is given the image's first file, not its name, which only
+	images.json knows.
+	* dist/3b1-s4load.silent.gz: the 3.51 boot loader, from the disks.
+	* dist/SHA256SUMS, README.md, NEWS: the above.
+
 	* images.json, ini/tops10-603-ka.ini, ini/tops10-603-ki.ini: the
 	DECUS 10-03 tape on MTA1 and an input tape on MTA0.
 	* dist/decuslib10-03.tap.bz2: stashed.
