@@ -706,6 +706,61 @@
         }
       ],
       "mount": []
+    },
+    {
+      "name": "disk-labels",
+      "description": "BSD install disks for filsys's disk-label tests: OpenBSD 7.7 (amd64 MBR 0xA6, i386 floppy bare label, sparc64 SMI), NetBSD 11.1 (amd64 MBR 0xA9, sparc SMI, i386 floppy with no label), FreeBSD 14.5 i386 (MBR 0xA5), DragonFly 6.4.2 (disklabel64)",
+      "provenance": "the OpenBSD, NetBSD, FreeBSD and DragonFly release mirrors",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://cdn.openbsd.org/pub/OpenBSD/7.7/amd64/miniroot77.img",
+          "to": "label-openbsd77-amd64.img",
+          "sha256": "4ddbeb52d3c58e0474605eec81134de405de8e6d69a343fa34eb107c18b5c360"
+        },
+        {
+          "url": "https://cdn.openbsd.org/pub/OpenBSD/7.7/i386/floppy77.img",
+          "to": "label-openbsd77-i386.img",
+          "sha256": "5cb6a20c20add523f8036299823d37badcc76ecb801749d3405e6b93dbe9ada8"
+        },
+        {
+          "url": "https://cdn.openbsd.org/pub/OpenBSD/7.7/sparc64/miniroot77.img",
+          "to": "label-openbsd77-sparc64.img",
+          "sha256": "f16cbe8a10ffe17c559333d4acbf6a901b4377bef41728be012b2346f316da03"
+        },
+        {
+          "url": "https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/i386/installation/floppy/boot1.fs",
+          "to": "label-netbsd111-i386.img",
+          "sha256": "328a70a9d27854af87c585743f7c0daf212654831db0b6021381f9707e762245"
+        },
+        {
+          "url": "https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/sparc/installation/bootfs/boot.fs.gz",
+          "to": "label-netbsd111-sparc.img",
+          "sha256": "f14a09459dbe821257dd83c5bcdd272e00d2fec08f314218038ca28386686532"
+        },
+        {
+          "url": "https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/images/NetBSD-11.1-amd64-bios-install.img.gz",
+          "to": "label-netbsd111-amd64.img",
+          "sha256": "7457f884f1530740b73f6a3c440a5ba9adddff26068939bdcbab06a33c81d059"
+        },
+        {
+          "url": "https://download.freebsd.org/releases/i386/i386/ISO-IMAGES/14.5/FreeBSD-14.5-RELEASE-i386-mini-memstick.img.xz",
+          "to": "label-freebsd145-i386.img",
+          "sha256": "13002c842c47eb43c0ababb4c813c3a4c62dc944bf02a718828c163bd627ffb6"
+        },
+        {
+          "url": "https://mirror-master.dragonflybsd.org/iso-images/dfly-x86_64-6.4.2_REL.img.bz2",
+          "to": "label-dragonfly642.img",
+          "sha256": "037869b2515c1a33e0ea38dffbb7952e1e263b1ce2fa96c2fdbf487b2eea27f9"
+        }
+      ],
+      "mount": [
+        "disklabel.filsys label-openbsd77-amd64.img",
+        "disklabel.filsys -L mbr label-openbsd77-amd64.img"
+      ]
     }
   ]
 }

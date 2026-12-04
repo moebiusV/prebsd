@@ -2,6 +2,9 @@ prebsd NEWS
 ==========
 
 unreleased
+  * disk-labels: eight BSD install disks (OpenBSD 7.7, NetBSD 11.1, FreeBSD
+    14.5, DragonFly 6.4.2) on which filsys tests its disk labels; the five
+    small ones are stashed in dist/.
   * 2.11BSD boots: bsd211 has an ini and a boot line.  Its disk is an RD54
     on the MSCP controller, as its label says, not the RP06 of its name.  A
     copy relabelled by filsys's disklabel.filsys -t bsd211 booted, and

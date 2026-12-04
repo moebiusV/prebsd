@@ -194,6 +194,35 @@ given one on the root it is checking, reports that file as unreferenced, with
 a bad free list.  It says the same of the untouched disk; `fsck.filsys -n`
 finds both clean.
 
+## Disk-label test disks
+
+`disk-labels` is not booted: it fetches eight BSD install disks on which
+filsys's `disklabel.filsys` and its tests check their labels.
+
+| file | from | label |
+|------|------|-------|
+| `label-openbsd77-amd64.img` | OpenBSD 7.7 amd64 `miniroot77.img` | MBR 0xA6 + OpenBSD disklabel |
+| `label-openbsd77-i386.img` | OpenBSD 7.7 i386 `floppy77.img` | bare 4.4BSD disklabel |
+| `label-openbsd77-sparc64.img` | OpenBSD 7.7 sparc64 `miniroot77.img` | Sun SMI |
+| `label-netbsd111-amd64.img` | NetBSD 11.1 `amd64-bios-install.img.gz` | MBR 0xA9 + NetBSD disklabel |
+| `label-netbsd111-sparc.img` | NetBSD 11.1 sparc `boot.fs.gz` | Sun SMI |
+| `label-netbsd111-i386.img` | NetBSD 11.1 i386 `boot1.fs` | none (a magic in its boot code only) |
+| `label-freebsd145-i386.img` | FreeBSD 14.5 i386 `mini-memstick.img.xz` | MBR 0xA5 + FreeBSD disklabel |
+| `label-dragonfly642.img` | DragonFly 6.4.2 `x86_64 .img.bz2` | MBR 0x6C + disklabel64 |
+
+```
+./prebsd -f disk-labels
+disklabel.filsys images/label-openbsd77-amd64.img
+disklabel.filsys -L mbr images/label-openbsd77-amd64.img   # the kind named, not found
+FILSYS_LABEL_IMAGES=$PWD/images ./test_matrix               # in filsys
+```
+
+The OpenBSD three match OpenBSD's published SHA256 files.  The five small
+ones are in `dist/`; the NetBSD amd64, FreeBSD and DragonFly disks are not
+(1.1 GB, 122 MB and 276 MB compressed, past GitHub's 100 MB a file): for
+those the release mirrors, and a copy kept in `mirror/`, are the only
+sources.
+
 ## Notes
 
 * simh must not run while the disk is mounted by `filsys`.  Stage files with
@@ -253,7 +282,9 @@ also listed in `images.json` — `v7-bostic` and `32v-disk` (`./fetch` grabs the
 gzip straight from `dist/`) — so they boot without running the install.
 Every other file of `images.json` has a copy in `dist/` too (as fetched, or
 gzipped), so that it survives if its site goes: the UNIX PC disks, floppies
-and ROMs, the TOPS-10 packs and tape, Xenix, Coherent, System III and V.
+and ROMs, the TOPS-10 packs and tape, Xenix, Coherent, System III and V, and
+the small disk-label disks (the three large ones are too big for GitHub; see
+above).
 `prebsd` and `./fetch` always ask the source first, so that it gets its
 visit, and use a stashed copy only when the download fails: the one kept in
 `mirror/` from an earlier download, then the one in `dist/`.  Either is

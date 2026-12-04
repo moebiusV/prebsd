@@ -1,5 +1,14 @@
 2026-12-03  David Walther
 
+	* images.json (disk-labels): new: eight BSD install disks for
+	filsys's disk-label tests.
+	* dist/label-openbsd77-amd64.img.gz, dist/label-openbsd77-i386.img.gz,
+	dist/label-openbsd77-sparc64.img.gz, dist/label-netbsd111-sparc.img.gz,
+	dist/label-netbsd111-i386.img.gz: their copies; the NetBSD amd64,
+	FreeBSD and DragonFly disks are past GitHub's 100 MB.
+	* README.md (Disk-label test disks): new.
+	* NEWS: say so.
+
 	* ini/211bsd.ini: new: 2.11BSD on an RD54 (rq0), PDP-11/93.
 	* images.json (bsd211): the ini, the boot line; the disk is an RD54.
 	* README.md: the boot test of filsys's 2.11BSD label; 2.11BSD's stty
