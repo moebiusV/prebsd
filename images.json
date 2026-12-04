@@ -284,10 +284,10 @@
     },
     {
       "name": "bsd211",
-      "description": "2.11BSD, RP06, PDP-11/70",
-      "provenance": "TUHS 2.11BSD root.dsk (RP06)",
-      "ini": "",
-      "boot": "",
+      "description": "2.11BSD, RD54 (MSCP), PDP-11/93",
+      "provenance": "TUHS 2.11BSD root.dsk (an RD54, named rp06 here)",
+      "ini": "211bsd.ini",
+      "boot": "unix># ",
       "cc": true,
       "src": true,
       "files": [

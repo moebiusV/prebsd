@@ -2,6 +2,10 @@ prebsd NEWS
 ==========
 
 unreleased
+  * 2.11BSD boots: bsd211 has an ini and a boot line.  Its disk is an RD54
+    on the MSCP controller, as its label says, not the RP06 of its name.  A
+    copy relabelled by filsys's disklabel.filsys -t bsd211 booted, and
+    2.11BSD's disklabel read the new partitions.
   * The UNIX PC 3.51 boot loader, s4load.silent, is in dist/, taken from
     the loader area of the 3B1 disks and install floppies (all hold the
     same one).  With it filsys's disklabel.filsys -b writes a disk that

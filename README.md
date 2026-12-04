@@ -164,6 +164,36 @@ The ROM booted the floppy before the hard disk: the kernel printed
 `Floppy Unix` and asked for the Floppy File System disk, 3 of 12, as AT&T's
 boot floppy does.
 
+### Boot test of filsys's 2.11BSD label
+
+`./prebsd bsd211` boots 2.11BSD (`ini/211bsd.ini`) to its single-user shell.
+The disk is TUHS's 2.11BSD `root.dsk`.  It is named `211bsd-rp06.disk` here,
+but its label says it is an RD54 on the MSCP controller (1220/15/17).  Its
+boot block is the RA one, so the ini attaches it to `rq0` on a PDP-11/93;
+attached as an RP06 it prints nothing.
+
+Relabelled by filsys (2026-12-03), with the swap partition shrunk and a
+partition c added over the whole image:
+
+```
+cp images/211bsd-rp06.disk lbl.disk
+disklabel.filsys -t bsd211 -g 1220/15/17 -s 0:0:306000:5 -s 1:306000:4000:1 \
+   -s 2:0:310908:5 lbl.disk
+```
+
+Only 11 bytes of sector 1 change.  The disk booted (the ini pointed at
+`lbl.disk`), and 2.11BSD's own `disklabel ra0` printed the three partitions
+as written: a 306000 at 0 (2.11BSD), b 4000 at 306000 (swap), c 310908 at 0,
+with the drive's type, name, rpm and interleave kept.  The command
+`disklabel.filsys` prints for the original disk gives it back byte for
+byte.  Partition c stops at the image's 310908 sectors, not the geometry's
+311100, because `disklabel.filsys` refuses a slice past the end of the file.
+
+In single user, the guest's `fsck -n /dev/ra0a` asks for a scratch file and,
+given one on the root it is checking, reports that file as unreferenced, with
+a bad free list.  It says the same of the untouched disk; `fsck.filsys -n`
+finds both clean.
+
 ## Notes
 
 * simh must not run while the disk is mounted by `filsys`.  Stage files with
@@ -171,7 +201,8 @@ boot floppy does.
 * V7's KL11 console driver hard-codes `LCASE` (`usr/sys/dev/kl.c`), assuming a
   Model 33 Teletype - it uppercases output and lowercases typed input, so `cc
   -S` arrives as `cc -s` (strip) and produces no `.s`.  `prebsd` sends
-  `stty -lcase` after boot by default, restoring mixed case.  The permanent fix
+  `stty -lcase` after boot by default, restoring mixed case (2.11BSD's stty
+  answers `unknown mode: -lcase`, which is harmless).  The permanent fix
   would be a kernel rebuild without `LCASE` in `kl.c`.
 * The `.ini` files enable `SET CONSOLE TELNET=10023`; `prebsd` answers the
   telnet IAC negotiation so option bytes don't leak into the output.
