@@ -114,6 +114,56 @@ it, filsys writes a bootable UNIX PC label:
 `disklabel.filsys -d seagate4051 -b s4load.silent disk.img` (or `-d FD10sl` for
 a boot floppy), as `iv -i` does.
 
+### Boot tests of filsys's UNIX PC labels
+
+Both were run in FreeBee (2026-12-03) and read off the screen by OCR.
+
+**A hard disk.**  Robbins's disk with its root moved from track 516 to
+track 300 (a track is 17 sectors, 8704 bytes), everything before it zeroed,
+and the label and loader written again by filsys:
+
+```
+cp images/3b1-robbins-allsw-hd.img images/3b1-labelb-test.img
+dd if=images/3b1-robbins-allsw-hd.img of=images/3b1-labelb-test.img \
+   bs=8704 skip=516 seek=300 count=21884 conv=notrunc
+dd if=/dev/zero of=images/3b1-labelb-test.img bs=8704 count=300 conv=notrunc
+zcat dist/3b1-s4load.silent.gz > s4load.silent
+disklabel.filsys -t unixpc -g 1400/16/17 -s 1:16t -s 2:300t -b s4load.silent \
+   images/3b1-labelb-test.img
+fsck.filsys -n images/3b1-labelb-test.img
+./prebsd 3b1-labelb-test.json -n
+```
+
+`3b1-labelb-test.json` is a single-image manifest: `"emulator": "3b1"`, one
+file whose `to` is `3b1-labelb-test.img` and whose `sha256` is the disk's
+(`sha256sum`), so that nothing is fetched.  The loader printed its banner and
+searched the floppy, then the hard disk.  The kernel found its root at
+track 300, the boot checked the files, loaded the drivers and stopped at
+`Please login:`.  Without the move (root at 516, swap from track 16), the
+rewritten disk is Robbins's download byte for byte, SHA-256 and all.
+
+**A boot floppy.**  A floppy made by filsys alone, with the kernel of the
+3.51 Floppy Boot Disk (install floppy 02) copied in:
+
+```
+./imd2raw images/3b1-351-02.IMD f02.raw
+disklabel.filsys -d FD10sl -b s4load.silent boot-fd.img
+mkfs.filsys -v sysvr2 -a 3b1 -B 1024 -S 1 boot-fd.img
+mkdir m02 mfd
+mount.filsys -r f02.raw m02
+mount.filsys boot-fd.img mfd
+cp m02/unix mfd/unix && ln mfd/unix mfd/UNIX3.51
+fusermount -u mfd; fusermount -u m02
+./prebsd 3b1-robbins -f "$PWD/boot-fd.img"
+```
+
+`fsck.filsys` gives it the counts of AT&T's floppy (167 blocks used, 191
+free, 80 inodes), and `disklabel.filsys` reads both as `-d FD10sl`; their
+label and loader areas differ only in `cpio`'s volume fields at byte 780.
+The ROM booted the floppy before the hard disk: the kernel printed
+`Floppy Unix` and asked for the Floppy File System disk, 3 of 12, as AT&T's
+boot floppy does.
+
 ## Notes
 
 * simh must not run while the disk is mounted by `filsys`.  Stage files with
