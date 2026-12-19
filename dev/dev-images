@@ -17,7 +17,7 @@ row() {
     [ $# -ge 7 ] || die "unknown image: $name (dev-images list)"
     kind=$2 family=$3 version=$4 arch=$5 base=$6 platform=$7
 }
-file() { if [ "$kind" = container ]; then echo "$out/dev-$name.tar.gz"; else echo "$out/dev-$name.qcow2"; fi; }
+file() { if [ "$kind" = base ]; then echo "$root/mirror/$base"; elif [ "$kind" = container ]; then echo "$out/dev-$name.tar.gz"; else echo "$out/dev-$name.qcow2"; fi; }
 sums() { ( cd "$out"; { grep -vF "  dev-$name." SHA256SUMS 2>/dev/null || true; sha256sum "$(basename "$(file)")"; } | sort -k2 > SHA256SUMS.new; mv SHA256SUMS.new SHA256SUMS ); }
 
 c_build() {
@@ -226,7 +226,7 @@ case $cmd in
 list)
     printf '%-20s %-9s %-7s %-6s %s\n' NAME KIND VERSION ARCH STATE
     grep -v '^#' "$here/images.conf" | while read -r n k f v a b p; do
-        name=$n kind=$k
+        name=$n kind=$k base=$b
         st=missing; [ -f "$(file)" ] && st=saved
         if [ $k = container ] && docker image inspect "dev-$n:latest" >/dev/null 2>&1; then st="$st,loaded"; fi
         printf '%-20s %-9s %-7s %-6s %s\n' "$n" "$k" "$v" "$a" "$st"
@@ -240,6 +240,7 @@ build|save|load|run|ssh|stop)
     case $kind in
     container) case $cmd in ssh|stop) die "$name is a container: use run";; esac; c_${cmd} "$@" ;;
     vm) v_${cmd} "$@" ;;
+    base) die "$name is a base image only: dev-images cannot $cmd it yet" ;;
     esac ;;
 *) die "usage: dev-images list|build|save|load|verify|run|ssh|stop [NAME] [ARGS]" ;;
 esac
