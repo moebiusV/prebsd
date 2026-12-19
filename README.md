@@ -231,13 +231,13 @@ Four hard disks with the system installed, as SIMH's 3B2 takes them (raw):
 | `3b2-400-devel` | 3B2/400, 135 MB    | 10530, 28890 |
 | `3b2-700`       | 3B2/700, 633 MB    | 87872, 197440, 1163840 |
 
-All nine filesystems pass `fsck.filsys`.  filsys does not yet read the 3B2's
-disk label, so name the block:
+All nine filesystems pass `fsck.filsys`.  filsys reads the 3B2's disk label,
+so a slice can be named (`-S 0` root, `-S 2` /usr), or the block:
 
 ```
 ./prebsd -f 3b2-400-full
 mount.filsys -o offset=5391360 images/3b2-400-full-hd.img mnt     # root
-extract.filsys -o 28890 images/3b2-400-full-hd.img usr            # /usr
+extract.filsys -S 2 images/3b2-400-full-hd.img usr                # /usr
 ```
 
 ## Disk-label test disks
