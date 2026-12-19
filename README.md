@@ -194,6 +194,36 @@ given one on the root it is checking, reports that file as unreferenced, with
 a bad free list.  It says the same of the untouched disk; `fsck.filsys -n`
 finds both clean.
 
+## AT&T 3B2
+
+The 3B2 (WE32100, big-endian) was AT&T's own porting base for System V
+Release 3.  Its install floppies are here for filsys, which reads them; prebsd
+does not boot them (SIMH's `3b2-400` can).
+
+| name         | floppies, 80/2/9, 720K raw | release |
+|--------------|----------------------------|---------|
+| `3b2-svr205` | 10 | System V 2.0.5 |
+| `3b2-svr30`  | 27 | System V 3.0 |
+| `3b2-svr31`  | 30 | System V 3.1 |
+| `3b2-svr32`  | 34 | System V 3.2 |
+
+```
+./prebsd -f 3b2-svr32
+mount.filsys images/3b2-svr32-essential-utilities-2.img mnt
+mount.filsys -o offset=9216 images/3b2-svr32-essential-utilities-1.img mnt
+extract.filsys images/3b2-svr32-editing-utilities.img editing
+```
+
+Each floppy is one big-endian System V filesystem.  The first Essential
+Utilities floppy of each release is the boot floppy, and its filesystem starts
+at block 18.  `fsck.filsys` passes 98 of the 101.  The other three are as the
+floppies are: the 2.0.5 boot floppy has `/dev` names on a cleared inode, the
+3.2 boot floppy a free-inode count that is wrong and unreferenced inodes, and
+3.0's second Essential Utilities floppy a wrong free-block count.
+
+The same site has SIMH hard disk images of an installed system and floppies of
+the add-on packages; they are not fetched.
+
 ## Disk-label test disks
 
 `disk-labels` is not booted: it fetches eight BSD install disks on which
@@ -262,6 +292,7 @@ Where each image came from, who made it, and the page it was fetched from:
 | UNIX PC 3.51 disk (`3b1-vcf`) | David Gesswein, for the Vintage Computer Federation museum | <http://www.pdp8online.com/3b1/3b1-hd.zip> | <http://www.pdp8online.com/3b1/demos.shtml> |
 | UNIX PC 3.51 install floppies | AT&T; imaged for Bitsavers | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> (`01_` to `12_*.IMD`) | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> |
 | UNIX PC 3.51 Foundation disk 08 without `phinit` | Arnold Robbins | <https://www.skeeve.com/3b1/os-install/08_Foundation_Set_Ver_3.51_no_phinit.IMD.gz> | <https://www.skeeve.com/3b1/os-install/index.html> |
+| 3B2 System V install floppies (2.0.5, 3.0, 3.1, 3.2) | AT&T; collected by Seth Morabito | <https://archives.loomcom.com/3b2/software/> | <https://loomcom.com/3b2/> |
 | UNIX PC boot ROMs | AT&T; imaged by Philip Pemberton | <http://bitsavers.org/pdf/att/3b1/firmware/3b1_roms.zip> | <http://bitsavers.org/pdf/att/3b1/firmware/> |
 
 The 32V disk images (`32v-rp06.disk`, `32v-root.disk`) and the V7 disk image

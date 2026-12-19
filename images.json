@@ -708,6 +708,571 @@
       "mount": []
     },
     {
+      "name": "3b2-svr205",
+      "description": "AT&T 3B2 (WE32100) System V Release 2.0.5 install floppies, 10 of 720K",
+      "provenance": "loomcom.com 3B2 software archive (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Directory_and_File_Utilities.img",
+          "to": "3b2-svr205-directory-and-file-utilities.img",
+          "sha256": "bcf3a12de776bbd6e6f2606bd7f7eb2d1ac7784578ef92f6df4bd91a18af10fc"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Essential_Utilities_1.img",
+          "to": "3b2-svr205-essential-utilities-1.img",
+          "sha256": "5bfcdede0e9e2a7142230e880b0c1fb005fd1d5a093621e4302f04a04a2818ab"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Essential_Utilities_2.img",
+          "to": "3b2-svr205-essential-utilities-2.img",
+          "sha256": "11bde96b836533a3cedc1e504808c6715a764afd3698aec522edd4d977f3f8a2"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Essential_Utilities_3.img",
+          "to": "3b2-svr205-essential-utilities-3.img",
+          "sha256": "cf5cc6c4bbf9a02e961d5136ed851d0d3ccf13f01f58d2a5ee52518d2c39013e"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Essential_Utilities_4.img",
+          "to": "3b2-svr205-essential-utilities-4.img",
+          "sha256": "74477224ee95c34424bb84802fc7084a5040c9483de29c861f1299b7ba1ef1cd"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Essential_Utilities_5.img",
+          "to": "3b2-svr205-essential-utilities-5.img",
+          "sha256": "451a2ba685fb66a48d4ab90340608f58d72eb4b55680666a65caa63217c5df87"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/System_Administration_Utilities.img",
+          "to": "3b2-svr205-system-administration-utilities.img",
+          "sha256": "7ffe4f1d60884abd13bdf5631d0531a138159b09411096cd6e1f66386000ee38"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Terminal_Info_Utilities_1.img",
+          "to": "3b2-svr205-terminal-info-utilities-1.img",
+          "sha256": "1fc1b851e47a4c65d2e82ff7648314dab34d13d8332c03d699422cd09ece3c9a"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/Terminal_Info_Utilities_2.img",
+          "to": "3b2-svr205-terminal-info-utilities-2.img",
+          "sha256": "8c8fe69a55ad1c0e398e7e3cd2329c43ac1a4bb09127b9f0d3321717a43a5014"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_2.0.5/User_Environment_Utilities.img",
+          "to": "3b2-svr205-user-environment-utilities.img",
+          "sha256": "019b82c217847e1040f15291570e24606abc10f7b39136453ac57ae37644ff46"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=9216 3b2-svr205-essential-utilities-1.img mnt",
+        "mount.filsys 3b2-svr205-essential-utilities-2.img mnt2"
+      ]
+    },
+    {
+      "name": "3b2-svr30",
+      "description": "AT&T 3B2 (WE32100) System V Release 3.0 install floppies, 27 of 720K",
+      "provenance": "loomcom.com 3B2 software archive (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/ATT_Windowing_Utilities.img",
+          "to": "3b2-svr30-att-windowing-utilities.img",
+          "sha256": "9af4162333793463bfb2eacb70708e7041037f8ef81354dd752f186f33a3d619"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Basic_Networking_Utilities_1.img",
+          "to": "3b2-svr30-basic-networking-utilities-1.img",
+          "sha256": "20b11d7a7c64da64b45b7f60e9484c0a9e03d4577bd2aac0baa8137b331e51f0"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Basic_Networking_Utilities_2.img",
+          "to": "3b2-svr30-basic-networking-utilities-2.img",
+          "sha256": "7192e338d88d28250b18bad21cf13a94ce09794ceddd890a11a7a7d80079851b"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Cartridge_Tape_Utilities.img",
+          "to": "3b2-svr30-cartridge-tape-utilities.img",
+          "sha256": "24a839b320dd6d54e90f0e1fc7b9e09a80353f0a1542368e3bd4589e37a2e143"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Directory_and_File_Management_Utilities.img",
+          "to": "3b2-svr30-directory-and-file-management-utilities.img",
+          "sha256": "881dcb49bc7cf10da3889289c741c3e87213bd5012e3de752f70707d3202a060"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Editing_Utilities.img",
+          "to": "3b2-svr30-editing-utilities.img",
+          "sha256": "e7c5a193c7db908d371fbf1cab2ba62db8b47fff13ae3e91de0498a253e4702f"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Essential_Utilities_1.img",
+          "to": "3b2-svr30-essential-utilities-1.img",
+          "sha256": "e06f4884002ad6b585e2dc30c9e9384e74622083908c8a1bbe28db4b943896c6"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Essential_Utilities_2.img",
+          "to": "3b2-svr30-essential-utilities-2.img",
+          "sha256": "a65bccc12175ff558d515c623dee07189ad5d21f10e531636ae3faac41ed4604"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Essential_Utilities_3.img",
+          "to": "3b2-svr30-essential-utilities-3.img",
+          "sha256": "fae64c8b7be99c7b049d976390623fa4f7fefbc926a89267c90c63c08f216d76"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Essential_Utilities_4.img",
+          "to": "3b2-svr30-essential-utilities-4.img",
+          "sha256": "d02849dcef1720f8f6a7c772164387f11c43e3256a57374c300e03af2b1cb329"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Essential_Utilities_5.img",
+          "to": "3b2-svr30-essential-utilities-5.img",
+          "sha256": "f3aea8c0a4d0f400757d311a1ebd12bfefb078c5e447bb7e8f52b55f87c43d8c"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Essential_Utilities_6.img",
+          "to": "3b2-svr30-essential-utilities-6.img",
+          "sha256": "c62465ee5ce2d73e01c2869333cff10c96342cd8db0409256e666fd54eb29de3"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Graphics_Utilities_1.img",
+          "to": "3b2-svr30-graphics-utilities-1.img",
+          "sha256": "81a3e19c9fbe2540affe2e5995475b8946ca69ba7fe4a6c726f9976af334e414"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Graphics_Utilities_2.img",
+          "to": "3b2-svr30-graphics-utilities-2.img",
+          "sha256": "f3b01755124e3e58660009cf62668ad83a6afded047bdfdc380b75443e99e5ed"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Graphics_Utilities_3.img",
+          "to": "3b2-svr30-graphics-utilities-3.img",
+          "sha256": "753252785de701b71d3126a83c3777d5a1a3c98ef3e24a0f2eee5403dce33d93"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Help_Utilities.img",
+          "to": "3b2-svr30-help-utilities.img",
+          "sha256": "df599003ad020977f7df0f386042f1b66cf0a0a2eceeb49fd97f57bed4fa3ea0"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/IPC_Utilities.img",
+          "to": "3b2-svr30-ipc-utilities.img",
+          "sha256": "384f4c56dad09286782c96d80f92daa5e2f90aaca568d6b93b174216c9b9f824"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Line_Printer_Spooling_Utilities.img",
+          "to": "3b2-svr30-line-printer-spooling-utilities.img",
+          "sha256": "caf88c27bd9d7e489365890bfc64f7fdd22e760d9d05887a13d5a9fa6657cbad"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Performance_Measurement_Utilities.img",
+          "to": "3b2-svr30-performance-measurement-utilities.img",
+          "sha256": "8dface9c9727bc2b4b21c2360de05e717f8df6f76ff3e0db343348067ed958ed"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Security_Administration_Utilities.img",
+          "to": "3b2-svr30-security-administration-utilities.img",
+          "sha256": "491862bd2bd1caf50322aa7551b11d46888b6e7e0e7b9d5d378043f135a3b397"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Spell_Utilities.img",
+          "to": "3b2-svr30-spell-utilities.img",
+          "sha256": "39bd15aea577344d6ca74f686ab30aba6e884890d01d9c62cedca9e5b2bad51f"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/System_Administration_Utilities.img",
+          "to": "3b2-svr30-system-administration-utilities.img",
+          "sha256": "3fab429befbfbd1ef18d82d30ac368c46f65ba5a1940e39541b76c88ad95d166"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/System_Header_Files.img",
+          "to": "3b2-svr30-system-header-files.img",
+          "sha256": "f97c1e03cc57a71d0aad2df6b608a42ed3f48f1887697ce26340e44747168af2"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Terminal_Filter_Utilities.img",
+          "to": "3b2-svr30-terminal-filter-utilities.img",
+          "sha256": "0d226a243c9b358517ad354dd3686436b82159b284085da0847348668b8f8a30"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Terminal_Information_Utilities_1.img",
+          "to": "3b2-svr30-terminal-information-utilities-1.img",
+          "sha256": "1fc1b851e47a4c65d2e82ff7648314dab34d13d8332c03d699422cd09ece3c9a"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/Terminal_Information_Utilities_2.img",
+          "to": "3b2-svr30-terminal-information-utilities-2.img",
+          "sha256": "8c8fe69a55ad1c0e398e7e3cd2329c43ac1a4bb09127b9f0d3321717a43a5014"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.0/User_Environment_Utilities.img",
+          "to": "3b2-svr30-user-environment-utilities.img",
+          "sha256": "3331350279c10ad4c69579431c861184c28b86fbd9d7c72b3c72074a3e171196"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=9216 3b2-svr30-essential-utilities-1.img mnt",
+        "mount.filsys 3b2-svr30-essential-utilities-2.img mnt2"
+      ]
+    },
+    {
+      "name": "3b2-svr31",
+      "description": "AT&T 3B2 (WE32100) System V Release 3.1 install floppies, 30 of 720K",
+      "provenance": "loomcom.com 3B2 software archive (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/ASSIST_Utilities_1.img",
+          "to": "3b2-svr31-assist-utilities-1.img",
+          "sha256": "c77805f77839a5c4af65fa6c8cebac6a9fd26de1659e0710a536ee9111621533"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/ASSIST_Utilities_2.img",
+          "to": "3b2-svr31-assist-utilities-2.img",
+          "sha256": "3d8f18010333a7adf9a831b45c437c3f89365e68236269c91c90b61a5eeacec0"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/ASSIST_Utilities_3.img",
+          "to": "3b2-svr31-assist-utilities-3.img",
+          "sha256": "3b79a9a7892be446e41234673bc9a2a023e89dd05c0ee64d9958f22d732191ec"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/ATT_Windowing_Utilities.img",
+          "to": "3b2-svr31-att-windowing-utilities.img",
+          "sha256": "de3be3335c7de4d1e30d660ea8f3eab528b09e4247ca2d97961aa49ed12032ce"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Basic_Networking_Utilities_1.img",
+          "to": "3b2-svr31-basic-networking-utilities-1.img",
+          "sha256": "4b0ebe2925ee111aa62a092032ceeb05ccde3d15466c013b50c85d10c7f97f28"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Basic_Networking_Utilities_2.img",
+          "to": "3b2-svr31-basic-networking-utilities-2.img",
+          "sha256": "ab580f4e4f043a680f85a0cd8566d8cc7bb881e74a997a1877ad66e631e3d47f"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Cartridge_Tape_Utilities.img",
+          "to": "3b2-svr31-cartridge-tape-utilities.img",
+          "sha256": "24a839b320dd6d54e90f0e1fc7b9e09a80353f0a1542368e3bd4589e37a2e143"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Directory_and_File_Management_Utilities.img",
+          "to": "3b2-svr31-directory-and-file-management-utilities.img",
+          "sha256": "6f65cd790aa785e07cf13a8e3f7929e08aa9f5570b36a10ea8c76eafffccfce8"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Editing_Utilities.img",
+          "to": "3b2-svr31-editing-utilities.img",
+          "sha256": "95180b81f58343c55a066dcf4886548e66728f99bb04bfe2ad6b17087e04ff6b"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Essential_Utilities_1.img",
+          "to": "3b2-svr31-essential-utilities-1.img",
+          "sha256": "92282349c6511f8c138ad78d2550524d28956fb77368c9e333dae02070a38736"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Essential_Utilities_2.img",
+          "to": "3b2-svr31-essential-utilities-2.img",
+          "sha256": "599903afabfe9070881081a094caaa790e19da78a2359b9e725fc17fa54509dd"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Essential_Utilities_3.img",
+          "to": "3b2-svr31-essential-utilities-3.img",
+          "sha256": "f12507a04f123889bf4d3ede244c8c87107392313fab3b6f395122d709b6b621"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Essential_Utilities_4.img",
+          "to": "3b2-svr31-essential-utilities-4.img",
+          "sha256": "e74f00e2c72d42ccc0659420a9c008d86d024d10a76496aecf1642f541376744"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Essential_Utilities_5.img",
+          "to": "3b2-svr31-essential-utilities-5.img",
+          "sha256": "6d35ef01e42ef704ad3f249afe38850cdbd4042cddf4ae63b3c0ebdb065e2bd5"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Essential_Utilities_6.img",
+          "to": "3b2-svr31-essential-utilities-6.img",
+          "sha256": "b5b99f626d3bc827cbad1bc6f3302a761700b2d06fba2a9788b35fad5117e629"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Graphics_Utilities_1.img",
+          "to": "3b2-svr31-graphics-utilities-1.img",
+          "sha256": "81a3e19c9fbe2540affe2e5995475b8946ca69ba7fe4a6c726f9976af334e414"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Graphics_Utilities_2.img",
+          "to": "3b2-svr31-graphics-utilities-2.img",
+          "sha256": "f3b01755124e3e58660009cf62668ad83a6afded047bdfdc380b75443e99e5ed"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Graphics_Utilities_3.img",
+          "to": "3b2-svr31-graphics-utilities-3.img",
+          "sha256": "753252785de701b71d3126a83c3777d5a1a3c98ef3e24a0f2eee5403dce33d93"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Help_Utilities.img",
+          "to": "3b2-svr31-help-utilities.img",
+          "sha256": "df599003ad020977f7df0f386042f1b66cf0a0a2eceeb49fd97f57bed4fa3ea0"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/IPC_Utilities.img",
+          "to": "3b2-svr31-ipc-utilities.img",
+          "sha256": "fd24e848da84db32842b213fe55bdac54f2e118717d08e0e36a248bc4a211908"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Line_Printer_Spooling_Utilities.img",
+          "to": "3b2-svr31-line-printer-spooling-utilities.img",
+          "sha256": "caf88c27bd9d7e489365890bfc64f7fdd22e760d9d05887a13d5a9fa6657cbad"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Performance_Measurement_Utilities.img",
+          "to": "3b2-svr31-performance-measurement-utilities.img",
+          "sha256": "6dab3d9c646a1c2545dd725f570aa8102322e5fcca15984b8d11aaff8adf5fbf"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Security_Administration_Utilities.img",
+          "to": "3b2-svr31-security-administration-utilities.img",
+          "sha256": "491862bd2bd1caf50322aa7551b11d46888b6e7e0e7b9d5d378043f135a3b397"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Spell_Utilities.img",
+          "to": "3b2-svr31-spell-utilities.img",
+          "sha256": "39bd15aea577344d6ca74f686ab30aba6e884890d01d9c62cedca9e5b2bad51f"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/System_Administration_Utilities.img",
+          "to": "3b2-svr31-system-administration-utilities.img",
+          "sha256": "59b71aeb7ca2a9d665581db798680171fc025c7abed7f8c82072aad0b08e28ae"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/System_Header_Files.img",
+          "to": "3b2-svr31-system-header-files.img",
+          "sha256": "9e65fdb803fc4315dcbb14a4819d91be678d423da719c5ef9e2b0144c0177fed"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Terminal_Filter_Utilities.img",
+          "to": "3b2-svr31-terminal-filter-utilities.img",
+          "sha256": "0d226a243c9b358517ad354dd3686436b82159b284085da0847348668b8f8a30"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Terminal_Info_Utilities_1.img",
+          "to": "3b2-svr31-terminal-info-utilities-1.img",
+          "sha256": "e019d229052b5de072c9ac8858889b79115a20f2a45449ddd4dff0268f30ea29"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/Terminal_Info_Utilities_2.img",
+          "to": "3b2-svr31-terminal-info-utilities-2.img",
+          "sha256": "87c163d7bf71a868c6734fe5709857ffe0555c49a8ca6feb0da3de4a9dcf97e2"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.1/User_Environment_Utilities.img",
+          "to": "3b2-svr31-user-environment-utilities.img",
+          "sha256": "3331350279c10ad4c69579431c861184c28b86fbd9d7c72b3c72074a3e171196"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=9216 3b2-svr31-essential-utilities-1.img mnt",
+        "mount.filsys 3b2-svr31-essential-utilities-2.img mnt2"
+      ]
+    },
+    {
+      "name": "3b2-svr32",
+      "description": "AT&T 3B2 (WE32100) System V Release 3.2 install floppies, 34 of 720K",
+      "provenance": "loomcom.com 3B2 software archive (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/ASSIST_Utilities_1.img",
+          "to": "3b2-svr32-assist-utilities-1.img",
+          "sha256": "c77805f77839a5c4af65fa6c8cebac6a9fd26de1659e0710a536ee9111621533"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/ASSIST_Utilities_2.img",
+          "to": "3b2-svr32-assist-utilities-2.img",
+          "sha256": "3d8f18010333a7adf9a831b45c437c3f89365e68236269c91c90b61a5eeacec0"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/ASSIST_Utilities_3.img",
+          "to": "3b2-svr32-assist-utilities-3.img",
+          "sha256": "3b79a9a7892be446e41234673bc9a2a023e89dd05c0ee64d9958f22d732191ec"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/ATT_Windowing_Utilities.img",
+          "to": "3b2-svr32-att-windowing-utilities.img",
+          "sha256": "de3be3335c7de4d1e30d660ea8f3eab528b09e4247ca2d97961aa49ed12032ce"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Basic_Networking_Utilities_1.img",
+          "to": "3b2-svr32-basic-networking-utilities-1.img",
+          "sha256": "67d2c52c05a6932e3dd5c45e85c4c7263b23641a8a1074a19116efb7b1f0e5e7"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Basic_Networking_Utilities_2.img",
+          "to": "3b2-svr32-basic-networking-utilities-2.img",
+          "sha256": "7919ba606d69ef5cd7980f71e2ba5db8d5560efdcaf58027077a1d07aa4deafa"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Cartridge_Tape_Utilities.img",
+          "to": "3b2-svr32-cartridge-tape-utilities.img",
+          "sha256": "24a839b320dd6d54e90f0e1fc7b9e09a80353f0a1542368e3bd4589e37a2e143"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Directory_and_File_Management_Utilities.img",
+          "to": "3b2-svr32-directory-and-file-management-utilities.img",
+          "sha256": "6f65cd790aa785e07cf13a8e3f7929e08aa9f5570b36a10ea8c76eafffccfce8"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Editing_Utilities.img",
+          "to": "3b2-svr32-editing-utilities.img",
+          "sha256": "0d272fbb50b78ad8aa4da2188548a0bc29f748097d5cce085cadb39761d2684d"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Essential_Utilities_1.img",
+          "to": "3b2-svr32-essential-utilities-1.img",
+          "sha256": "f81469f3439e52c74d37533f4c163761d74fc5ee54758ed5d9bedeaf1b4aa2c3"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Essential_Utilities_2.img",
+          "to": "3b2-svr32-essential-utilities-2.img",
+          "sha256": "65bca8888610c579a65625aaeed4d343ed35bfc1b4fa64490b504d529a1a49a6"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Essential_Utilities_3.img",
+          "to": "3b2-svr32-essential-utilities-3.img",
+          "sha256": "8436d75348fda83553f5aa16341432acec213dec0d4b25db8a78538c116f2bdd"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Essential_Utilities_4.img",
+          "to": "3b2-svr32-essential-utilities-4.img",
+          "sha256": "344797933b030b135aeed9b09766199ae1fb978d9d807ce07383d6a024be5d4f"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Essential_Utilities_5.img",
+          "to": "3b2-svr32-essential-utilities-5.img",
+          "sha256": "998cbbb1ce04bd426ef8f80e84e749ed6f6bcedbd3aa21e60669d57ae162d6b5"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Essential_Utilities_6.img",
+          "to": "3b2-svr32-essential-utilities-6.img",
+          "sha256": "9ffb4d5ba70e0b4018ab792d32a7508fa90fb4774d84f25e7c42379078a3994e"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Form_and_Menu_Language_Interpreter.img",
+          "to": "3b2-svr32-form-and-menu-language-interpreter.img",
+          "sha256": "eeafe11ccae1ff22e5a452fb2765e7c2a863b9d04ca5f7a2f85207627d2652ef"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Framed_Access_Command_Environment.img",
+          "to": "3b2-svr32-framed-access-command-environment.img",
+          "sha256": "b359d3894f4382672ddbcb417d108b3b01c35df786f830a978e88a67a8bef819"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Graphics_Utilities_1.img",
+          "to": "3b2-svr32-graphics-utilities-1.img",
+          "sha256": "81a3e19c9fbe2540affe2e5995475b8946ca69ba7fe4a6c726f9976af334e414"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Graphics_Utilities_2.img",
+          "to": "3b2-svr32-graphics-utilities-2.img",
+          "sha256": "f3b01755124e3e58660009cf62668ad83a6afded047bdfdc380b75443e99e5ed"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Graphics_Utilities_3.img",
+          "to": "3b2-svr32-graphics-utilities-3.img",
+          "sha256": "753252785de701b71d3126a83c3777d5a1a3c98ef3e24a0f2eee5403dce33d93"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Help_Utilities.img",
+          "to": "3b2-svr32-help-utilities.img",
+          "sha256": "df599003ad020977f7df0f386042f1b66cf0a0a2eceeb49fd97f57bed4fa3ea0"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/IPC_Utilities.img",
+          "to": "3b2-svr32-ipc-utilities.img",
+          "sha256": "73c492a8607e2c9a6fce40f8c6a6dcab720a97dd633428944dcd60a6b9491840"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Line_Printer_Spooling_Utilities_1.img",
+          "to": "3b2-svr32-line-printer-spooling-utilities-1.img",
+          "sha256": "6f063ade7adc2e874eefcbe82ff113bf93585a60fdfcad70fd07fb26421cb853"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Line_Printer_Spooling_Utilities_2.img",
+          "to": "3b2-svr32-line-printer-spooling-utilities-2.img",
+          "sha256": "f788c50ce119dbd19a03df6f3b40e7fb2823d297457acc343e87eccbbf1dd6d9"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Line_Printer_Spooling_Utilities_3.img",
+          "to": "3b2-svr32-line-printer-spooling-utilities-3.img",
+          "sha256": "dfb300f236168a9aa37d62acb702cffcf43c53964b8c6020384ae2a352cc9926"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Performance_Analysis_Utilities.img",
+          "to": "3b2-svr32-performance-analysis-utilities.img",
+          "sha256": "ec8c0d3ca1e1f5176538aa04000166faeac4a3ef25c4d3c37ab70abae73268b8"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Security_Administration_Utilities.img",
+          "to": "3b2-svr32-security-administration-utilities.img",
+          "sha256": "491862bd2bd1caf50322aa7551b11d46888b6e7e0e7b9d5d378043f135a3b397"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Spell_Utilities.img",
+          "to": "3b2-svr32-spell-utilities.img",
+          "sha256": "39bd15aea577344d6ca74f686ab30aba6e884890d01d9c62cedca9e5b2bad51f"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/System_Administration_Utilities.img",
+          "to": "3b2-svr32-system-administration-utilities.img",
+          "sha256": "319c4bbe4403ccf7f89864dbb2e6a013f59b5bbe92ec75b126e33d1a05196c3e"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/System_Header_Files.img",
+          "to": "3b2-svr32-system-header-files.img",
+          "sha256": "a9b526fbecd81d4ad3fd156ca53442824c70d8dd2e5c3b93a8d371bb66044d21"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Terminal_Filter_Utilities.img",
+          "to": "3b2-svr32-terminal-filter-utilities.img",
+          "sha256": "0d226a243c9b358517ad354dd3686436b82159b284085da0847348668b8f8a30"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Terminal_Information_Utilities_1.img",
+          "to": "3b2-svr32-terminal-information-utilities-1.img",
+          "sha256": "eec045a5596281319d4642e203d505437ca6ed822a8212a52be7a35f3403e820"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/Terminal_Information_Utilities_2.img",
+          "to": "3b2-svr32-terminal-information-utilities-2.img",
+          "sha256": "2a9eaaa9d0e6c073521afc13cc6b85d8567258d47f7b14d4969bc2489e83b5f3"
+        },
+        {
+          "url": "https://archives.loomcom.com/3b2/software/System_V_Release_3.2/User_Environment_Utilities.img",
+          "to": "3b2-svr32-user-environment-utilities.img",
+          "sha256": "7af70c367d1dff9e72fb76c024e540ccffe3798a2bc1c5dd8c7c7724115b070f"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=9216 3b2-svr32-essential-utilities-1.img mnt",
+        "mount.filsys 3b2-svr32-essential-utilities-2.img mnt2"
+      ]
+    },
+    {
       "name": "disk-labels",
       "description": "BSD install disks for filsys's disk-label tests: OpenBSD 7.7 (amd64 MBR 0xA6, i386 floppy bare label, sparc64 SMI), NetBSD 11.1 (amd64 MBR 0xA9, sparc SMI, i386 floppy with no label), FreeBSD 14.5 i386 (MBR 0xA5), DragonFly 6.4.2 (disklabel64)",
       "provenance": "the OpenBSD, NetBSD, FreeBSD and DragonFly release mirrors",

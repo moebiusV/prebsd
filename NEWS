@@ -2,6 +2,8 @@ prebsd NEWS
 ==========
 
 unreleased
+  * 3b2-svr205, 3b2-svr30, 3b2-svr31, 3b2-svr32: the AT&T 3B2 System V
+    install floppies (101 of them), with copies in dist/.
   * disk-labels: eight BSD install disks (OpenBSD 7.7, NetBSD 11.1, FreeBSD
     14.5, DragonFly 6.4.2) on which filsys tests its disk labels; the five
     small ones are stashed in dist/.
