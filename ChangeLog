@@ -1,5 +1,12 @@
 2026-12-18  David Walther
 
+	* prebsd.c (-i): new: give the terminal to the console after the
+	boot; Ctrl-] syncs a Unix and stops the simulator.  A .ini or .json
+	named relative to the caller's directory is found.
+	* README.md, man/prebsd.1: say so.
+
+2026-12-18  David Walther
+
 	* images.json (3b2-svr205, 3b2-svr30, 3b2-svr31, 3b2-svr32): new:
 	AT&T 3B2 System V install floppies from archives.loomcom.com.
 	* images.json (3b2-400-base, 3b2-400-full, 3b2-400-devel, 3b2-700):

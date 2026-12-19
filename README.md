@@ -10,6 +10,7 @@ linker against the ported ones.
 ```
 ./build-simh                      # once: fetch and build the simulators (simh/bin/)
 ./prebsd v7-pcollinson 'ls /'     # fetch what is missing, boot the image, run a command
+./prebsd -i v7-pcollinson         # boot and give you the root shell; Ctrl-] syncs and stops
 ./prebsd tops10-603-ka            # TOPS-10 on the KA10: up when the console shows (CP)
 ./prebsd -k tops10-603-ki         # leave it running (its DC lines stay up); -S stops it
 ./prebsd -l                       # list the images

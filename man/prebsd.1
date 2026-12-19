@@ -1,4 +1,4 @@
-.Dd October 19, 2026
+.Dd December 18, 2026
 .Dt PREBSD 1
 .Os
 .Sh NAME
@@ -6,7 +6,8 @@
 .Nd fetch and boot an old system image on SIMH, FreeBee or MAME
 .Sh SYNOPSIS
 .Nm
-.Op Fl fk
+.Op Fl f
+.Op Fl i | k
 .Op Fl b Ar sequence
 .Op Fl p Ar port
 .Op Fl r Ar tries
@@ -22,6 +23,21 @@
 .Nm
 .Fl S Ar image
 .Sh DESCRIPTION
+With
+.Fl i ,
+after the boot and the
+.Ar command ,
+this terminal is given to the console until Ctrl-] is typed.
+On a Unix, Backspace is sent as ^H (set
+.Ql stty erase
+to match) and Ctrl-C as DEL, the interrupt; Ctrl-] interrupts what runs,
+runs
+.Ql sync
+twice and stops the simulator.
+If no
+.Ql "# "
+prompt answers, nothing is stopped until Ctrl-] is typed again.
+.Pp
 .Nm
 fetches the files of a disk image, starts the SIMH simulator on its configuration, and drives the
 simulated console over telnet through the boot, so that the system comes up without a person at the keyboard.

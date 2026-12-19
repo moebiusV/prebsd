@@ -58,6 +58,7 @@
 #include <libgen.h>
 #include <getopt.h>
 #include <signal.h>
+#include <termios.h>
 #include <sys/time.h>
 #include <curl/curl.h>
 #include <json-c/json.h>
@@ -675,6 +676,140 @@ static void wait_port_free(int port)
 	}
 }
 
+/* ------------------------------------------------------------------ */
+/* -i: the terminal on the console                                     */
+/* ------------------------------------------------------------------ */
+
+static volatile sig_atomic_t hangup;
+
+static void on_hangup(int sig)
+{
+	(void)sig;
+	hangup = 1;
+}
+
+/* Have a Unix at its shell write its disks out, before the simulator is killed: interrupt
+ * what runs (DEL), then sync twice.  0 when no shell prompt answered. */
+static int sync_guest(int fd)
+{
+	size_t mark;
+
+	console_len = 0;
+	send(fd, "\177", 1, 0);
+	poll_console(fd, 1.0);
+	mark = console_len;
+	send_console(fd, "sync");
+	if (!wait_for_since(fd, "# ", 10, mark))
+		return 0;
+	mark = console_len;
+	send_console(fd, "sync");
+	if (!wait_for_since(fd, "# ", 10, mark))
+		return 0;
+	poll_console(fd, 2.0);
+	return 1;
+}
+
+/* Relay the terminal to the console until Ctrl-] (or the input ends, or a hangup).  For a
+ * Unix, Backspace is sent as ^H and Ctrl-C as DEL, its interrupt; the disks are synced
+ * before we return, and if no shell answers, a second Ctrl-] is needed to stop anyway.
+ * Returns 0 when it is safe to have stopped. */
+static int interact(int fd, int is_unix)
+{
+	struct termios old, raw;
+	int tty = tcgetattr(0, &old) == 0;
+	int refused = 0, status = 0;
+
+	signal(SIGHUP, on_hangup);
+	signal(SIGTERM, on_hangup);
+	printf("prebsd: the console is yours; Ctrl-] ends the session%s\r\n",
+	    is_unix ? " (and syncs first)" : "");
+	fflush(stdout);
+	if (tty) {
+		raw = old;
+		raw.c_iflag &= ~(tcflag_t)(BRKINT | ICRNL | INLCR | IGNCR | ISTRIP | IXON);
+		raw.c_oflag &= ~(tcflag_t)OPOST;
+		raw.c_lflag &= ~(tcflag_t)(ECHO | ICANON | IEXTEN | ISIG);
+		raw.c_cc[VMIN] = 1;
+		raw.c_cc[VTIME] = 0;
+		tcsetattr(0, TCSAFLUSH, &raw);
+	}
+	send(fd, "\r", 1, 0);		/* a fresh prompt to look at */
+	for (;;) {
+		unsigned char buf[4096], out[8192], rep[256];
+		size_t replen = 0, n_out = 0;
+		int quit = hangup;
+		fd_set rfds;
+		ssize_t n;
+
+		if (!quit) {
+			FD_ZERO(&rfds);
+			FD_SET(0, &rfds);
+			FD_SET(fd, &rfds);
+			if (select(fd + 1, &rfds, NULL, NULL, NULL) < 0)
+				continue;	/* a signal: look at hangup */
+			if (FD_ISSET(fd, &rfds)) {
+				n = recv(fd, buf, sizeof buf, 0);
+				if (n <= 0) {
+					printf("\r\nprebsd: the simulator closed the console\r\n");
+					break;
+				}
+				console_len = 0;
+				negotiate(buf, (size_t)n, rep, &replen);
+				if (replen)
+					send(fd, rep, replen, 0);
+				for (size_t i = 0; i < console_len; i++)
+					if (console[i])
+						putchar(console[i]);
+				fflush(stdout);
+			}
+			if (!FD_ISSET(0, &rfds))
+				continue;
+			n = read(0, buf, sizeof buf);
+			if (n <= 0)
+				quit = 1;
+			for (ssize_t i = 0; i < n && !quit; i++) {
+				unsigned char c = buf[i];
+				if (c == 0x1d) {
+					quit = 1;
+					break;
+				}
+				if (c == '\n')
+					c = '\r';
+				else if (is_unix && c == 0x7f)
+					c = '\b';
+				else if (is_unix && c == 0x03)
+					c = 0x7f;
+				out[n_out++] = c;
+				if (c == IAC)
+					out[n_out++] = c;
+			}
+			if (n_out)
+				send(fd, out, n_out, 0);
+		}
+		if (!quit)
+			continue;
+		if (!is_unix)
+			break;
+		printf("\r\nprebsd: syncing before the stop\r\n");
+		fflush(stdout);
+		if (sync_guest(fd))
+			break;
+		if (refused || hangup || !tty) {
+			printf("prebsd: no shell prompt answered: stopped WITHOUT a sync\r\n");
+			status = 1;
+			break;
+		}
+		refused = 1;
+		printf("prebsd: no shell prompt answered, so nothing was synced.  Get to a\r\n"
+		    "shell and press Ctrl-] again; a second failure stops anyway.\r\n");
+		fflush(stdout);
+	}
+	if (tty)
+		tcsetattr(0, TCSAFLUSH, &old);
+	printf("\n");
+	return status;
+}
+
 static void split_path(const char *path, char *dir, size_t dirsz,
 		       char *base, size_t basesz)
 {
@@ -761,6 +896,7 @@ static void usage(const char *a0)
 	    "usage: %s [options] IMAGE [command]\n"
 	    "       %s -l | -S IMAGE\n"
 	    "IMAGE is a name in images.json, a simh .ini, or a single-image .json manifest\n"
+	    "  -i       then give this terminal to the console; Ctrl-] syncs and stops\n"
 	    "  -k       leave the simulator running after the boot (-S IMAGE stops it)\n"
 	    "  -b SEQ   boot sequence SEND>EXPECT|SEND>EXPECT... (default: the image's)\n"
 	    "  -p PORT  console telnet port (default: the ini's set console telnet=)\n"
@@ -840,21 +976,12 @@ static pid_t boot_once(const char *ini_dir, const char *ini_base, const char *si
 
 int main(int argc, char **argv)
 {
-	int keep = 0, fetch_only = 0, list = 0, port = 0, timeout = 90, tries = 0, c;
+	int keep = 0, talk = 0, fetch_only = 0, list = 0, port = 0, timeout = 90, tries = 0, c;
 	const char *bootopt = NULL, *stop = NULL;
 
-	/* run from the directory prebsd lives in when it is not the current one */
-	if (access("images.json", R_OK) != 0) {
-		char self[4096];
-		ssize_t r = readlink("/proc/self/exe", self, sizeof self - 1);
-		if (r > 0) {
-			self[r] = '\0';
-			if (chdir(dirname(self)) != 0)
-				perror("chdir");
-		}
-	}
-	while ((c = getopt(argc, argv, "+kb:p:t:r:flS:h")) != -1) {
+	while ((c = getopt(argc, argv, "+ikb:p:t:r:flS:h")) != -1) {
 		switch (c) {
+		case 'i': talk = 1; break;
 		case 'k': keep = 1; break;
 		case 'b': bootopt = optarg; break;
 		case 'p': port = atoi(optarg); break;
@@ -864,6 +991,26 @@ int main(int argc, char **argv)
 		case 'l': list = 1; break;
 		case 'S': stop = optarg; break;
 		default: usage(argv[0]); return c == 'h' ? 0 : 2;
+		}
+	}
+	if (talk && keep) {
+		fprintf(stderr, "prebsd: -i and -k cannot be used together\n");
+		return 2;
+	}
+	/* a .ini or .json file named from where we are must still be found after the chdir */
+	static char named[4096];
+	if (optind < argc && (endswith(argv[optind], ".ini") || endswith(argv[optind], ".json")) &&
+	    realpath(argv[optind], named))
+		argv[optind] = named;
+
+	/* run from the directory prebsd lives in when it is not the current one */
+	if (access("images.json", R_OK) != 0) {
+		char self[4096];
+		ssize_t r = readlink("/proc/self/exe", self, sizeof self - 1);
+		if (r > 0) {
+			self[r] = '\0';
+			if (chdir(dirname(self)) != 0)
+				perror("chdir");
 		}
 	}
 	if (list) {
@@ -991,6 +1138,16 @@ int main(int argc, char **argv)
 		    im.name, im.name);
 		return 1;
 	}
+	if (talk) {
+		/* another simulator's console on this port would be the one we talked to */
+		int busy = tcp_connect(port);
+		if (busy >= 0) {
+			close(busy);
+			fprintf(stderr, "prebsd: port %d is in use: is this image running already?\n",
+			    port);
+			return 1;
+		}
+	}
 
 	pid_t pid = -1;
 	int fd = -1;
@@ -998,7 +1155,7 @@ int main(int argc, char **argv)
 		if (t > 1)
 			printf("prebsd: the boot hung: try %d of %d\n", t, tries);
 		pid = boot_once(ini_dir, ini_base, im.simh, port, boot, timeout,
-		    keep ? logfile : NULL, &fd);
+		    keep || talk ? logfile : NULL, &fd);
 	}
 	if (pid < 0)
 		return 1;
@@ -1022,6 +1179,18 @@ int main(int argc, char **argv)
 	poll_console(fd, 1.0);
 
 	int booted = is_unix ? (has_sub("# ") || has_sub("@")) : has_sub_nocase(ready_text);
+	if (talk && at_shell) {
+		int status;
+		printf("\n=== console ===\n");
+		print_console();
+		printf("\n");
+		status = interact(fd, is_unix);
+		close(fd);
+		stop_simh(pid);
+		wait_port_free(port);
+		return status;
+	}
+
 	printf("\n=== console ===\n");
 	print_console();
 	printf("\n");
