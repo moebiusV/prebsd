@@ -1273,6 +1273,87 @@
       ]
     },
     {
+      "name": "3b2-400-base",
+      "description": "3B2/400 System V 3.2, installed: base system",
+      "provenance": "loomcom.com 3B2 emulator images (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/emulator/base.img.gz",
+          "to": "3b2-400-base-hd.img",
+          "sha256": "2bb522f297006fe0b6e77cf4bb6afbb0291064a5769ec682be34dead0d8af4fd"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=5391360 3b2-400-base-hd.img mnt",
+        "mount.filsys -o offset=14791680 3b2-400-base-hd.img mnt2"
+      ]
+    },
+    {
+      "name": "3b2-400-full",
+      "description": "3B2/400 System V 3.2, installed: base system and add-ons",
+      "provenance": "loomcom.com 3B2 emulator images (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/emulator/full.img.gz",
+          "to": "3b2-400-full-hd.img",
+          "sha256": "0c2b9856cf324bc934fbe48f0193e55aa1715516679e4d21467ce605d9aa3da4"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=5391360 3b2-400-full-hd.img mnt",
+        "mount.filsys -o offset=14791680 3b2-400-full-hd.img mnt2"
+      ]
+    },
+    {
+      "name": "3b2-400-devel",
+      "description": "3B2/400 System V 3.2, installed: with the development tools",
+      "provenance": "loomcom.com 3B2 emulator images (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/emulator/devel.img.gz",
+          "to": "3b2-400-devel-hd.img",
+          "sha256": "b8d921a546ec37217974fb4d26e1848def6c78f347de1e9fa3cf14d0750e72f8"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=5391360 3b2-400-devel-hd.img mnt",
+        "mount.filsys -o offset=14791680 3b2-400-devel-hd.img mnt2"
+      ]
+    },
+    {
+      "name": "3b2-700",
+      "description": "3B2/700 System V, installed, on a 630 MB SCSI disk",
+      "provenance": "loomcom.com 3B2 emulator images (Seth Morabito)",
+      "ini": "",
+      "boot": "",
+      "cc": false,
+      "src": false,
+      "files": [
+        {
+          "url": "https://archives.loomcom.com/3b2/emulator/700/sd630.img.gz",
+          "to": "3b2-700-hd.img",
+          "sha256": "fa85d790e0167ecb214c13b3c4ce90f31041159e06a005d668804ef5aeea540b"
+        }
+      ],
+      "mount": [
+        "mount.filsys -o offset=44990464 3b2-700-hd.img mnt",
+        "mount.filsys -o offset=101089280 3b2-700-hd.img mnt2",
+        "mount.filsys -o offset=595886080 3b2-700-hd.img mnt3"
+      ]
+    },
+    {
       "name": "disk-labels",
       "description": "BSD install disks for filsys's disk-label tests: OpenBSD 7.7 (amd64 MBR 0xA6, i386 floppy bare label, sparc64 SMI), NetBSD 11.1 (amd64 MBR 0xA9, sparc SMI, i386 floppy with no label), FreeBSD 14.5 i386 (MBR 0xA5), DragonFly 6.4.2 (disklabel64)",
       "provenance": "the OpenBSD, NetBSD, FreeBSD and DragonFly release mirrors",

@@ -2,6 +2,8 @@
 
 	* images.json (3b2-svr205, 3b2-svr30, 3b2-svr31, 3b2-svr32): new:
 	AT&T 3B2 System V install floppies from archives.loomcom.com.
+	* images.json (3b2-400-base, 3b2-400-full, 3b2-400-devel, 3b2-700):
+	new: installed 3B2 hard disks from archives.loomcom.com.
 	* dist/3b2-*.img.gz, dist/SHA256SUMS: their copies.
 	* README.md (AT&T 3B2): new.
 	* NEWS: say so.

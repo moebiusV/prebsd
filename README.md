@@ -221,8 +221,23 @@ floppies are: the 2.0.5 boot floppy has `/dev` names on a cleared inode, the
 3.2 boot floppy a free-inode count that is wrong and unreferenced inodes, and
 3.0's second Essential Utilities floppy a wrong free-block count.
 
-The same site has SIMH hard disk images of an installed system and floppies of
-the add-on packages; they are not fetched.
+Four hard disks with the system installed, as SIMH's 3B2 takes them (raw):
+
+| name            | machine, disk size | filesystems start at block |
+|-----------------|--------------------|----------------------------|
+| `3b2-400-base`  | 3B2/400, 135 MB    | 10530, 28890 |
+| `3b2-400-full`  | 3B2/400, 135 MB    | 10530, 28890 |
+| `3b2-400-devel` | 3B2/400, 135 MB    | 10530, 28890 |
+| `3b2-700`       | 3B2/700, 633 MB    | 87872, 197440, 1163840 |
+
+All nine filesystems pass `fsck.filsys`.  filsys does not yet read the 3B2's
+disk label, so name the block:
+
+```
+./prebsd -f 3b2-400-full
+mount.filsys -o offset=5391360 images/3b2-400-full-hd.img mnt     # root
+extract.filsys -o 28890 images/3b2-400-full-hd.img usr            # /usr
+```
 
 ## Disk-label test disks
 
@@ -293,6 +308,7 @@ Where each image came from, who made it, and the page it was fetched from:
 | UNIX PC 3.51 install floppies | AT&T; imaged for Bitsavers | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> (`01_` to `12_*.IMD`) | <http://bitsavers.org/bits/ATT/unixPC/system_software_3.51/> |
 | UNIX PC 3.51 Foundation disk 08 without `phinit` | Arnold Robbins | <https://www.skeeve.com/3b1/os-install/08_Foundation_Set_Ver_3.51_no_phinit.IMD.gz> | <https://www.skeeve.com/3b1/os-install/index.html> |
 | 3B2 System V install floppies (2.0.5, 3.0, 3.1, 3.2) | AT&T; collected by Seth Morabito | <https://archives.loomcom.com/3b2/software/> | <https://loomcom.com/3b2/> |
+| 3B2 installed hard disks (`3b2-400-*`, `3b2-700`) | Seth Morabito | <https://archives.loomcom.com/3b2/emulator/> | <https://loomcom.com/3b2/emulator.html> |
 | UNIX PC boot ROMs | AT&T; imaged by Philip Pemberton | <http://bitsavers.org/pdf/att/3b1/firmware/3b1_roms.zip> | <http://bitsavers.org/pdf/att/3b1/firmware/> |
 
 The 32V disk images (`32v-rp06.disk`, `32v-root.disk`) and the V7 disk image
