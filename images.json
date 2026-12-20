@@ -264,6 +264,32 @@
       ]
     },
     {
+      "name": "41bsd",
+      "description": "4.1BSD, RP06, VAX-11/780",
+      "provenance": "prebsd (installed from the TUHS 4.1BSD 1981-09-01 reconstructed tape, checked by 4.1BSD's own icheck and dcheck)",
+      "ini": "41bsd.ini",
+      "simh": "vax780",
+      "boot": "hp(0,0)vmunix>boot device?|hp0># ",
+      "cc": true,
+      "src": true,
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/41bsd-rp06.disk.gz",
+          "to": "41bsd-rp06.disk",
+          "sha256": "79013e7539760147f160eca2e5d6952ef12ec7cc924c32a932b153bce4b3af36"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/41bsd-boot.gz",
+          "to": "41bsd-boot",
+          "sha256": "64d1bcdb31863171382b8b966612f12c2f0c26c565b28c9b05571e8ebd637372"
+        }
+      ],
+      "mount": [
+        "mount.filsys -v bsd41 41bsd-rp06.disk mnt",
+        "mount.filsys -v bsd41 -o offset=25253888 41bsd-rp06.disk mnt/usr"
+      ]
+    },
+    {
       "name": "v8-disk",
       "description": "Eighth Edition, RP06, VAX-11/780",
       "provenance": "prebsd (installed from the TUHS V8 tape with github.com/timnewsham/myv8, checked by V8's own fsck)",

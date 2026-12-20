@@ -2,6 +2,8 @@ prebsd NEWS
 ==========
 
 unreleased
+  * 41bsd: 4.1BSD installed from its 1981 tape, root and /usr, with copies
+    in dist/.
   * 3b2-svr205, 3b2-svr30, 3b2-svr31, 3b2-svr32: the AT&T 3B2 System V
     install floppies (101 of them), with copies in dist/.
   * 3b2-400-base, 3b2-400-full, 3b2-400-devel, 3b2-700: AT&T 3B2 hard disks
