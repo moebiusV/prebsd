@@ -1,0 +1,2 @@
+# Extra for 32-bit x86 (the compiler runtime that supplies __moddi3 and friends).
+libclang-rt-dev

@@ -1,0 +1,26 @@
+# NetBSD pkgsrc binary packages (pkg_add from PKG_PATH, one at a time; a name the repository lacks is recorded as missing).
+# The base system has cc (gcc), make, tar, patch, diff, ktrace, vi.
+gmake
+llvm
+lld
+clang
+cmake
+ninja-build
+autoconf
+automake
+libtool-base
+pkgconf
+git-base
+python313
+perl
+curl
+wget
+mozilla-rootcerts
+rsync
+gdb
+ccache
+zstd
+xz
+vim
+bash
+sudo

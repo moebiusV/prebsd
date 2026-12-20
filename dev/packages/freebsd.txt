@@ -1,0 +1,24 @@
+# FreeBSD packages (pkg install, one at a time; a name the repository lacks is recorded as missing).
+# The base system has cc (clang), make, tar, patch, diff, ktrace, truss, vi, ld.lld.
+gmake
+cmake
+ninja
+autoconf
+automake
+libtool
+pkgconf
+git
+python3
+perl5
+curl
+wget
+ca_root_nss
+rsync
+gdb
+valgrind
+ccache
+zstd
+vim
+llvm
+bash
+sudo

@@ -1,0 +1,21 @@
+# OpenBSD packages (pkg_add, one at a time; a name the repository lacks is recorded as missing).
+# The base system has cc (clang), make, tar, patch, diff, ktrace, vi, ld.lld, libLLVM.
+gmake
+cmake
+ninja
+autoconf%2.72
+automake%1.17
+libtool
+pkgconf
+git
+python%3
+curl
+wget
+rsync
+gdb
+ccache
+zstd
+xz
+vim--no_x11
+llvm
+bash
