@@ -221,6 +221,70 @@ v_ssh() {
 }
 v_stop() { vmsetup; vmhalt; echo "$name: stopped"; }
 
+# ---- base images (mirror/vm): the vmactions guests as they are.  Root logs in with the image's key; NAME.profile.json says what disk and
+# network card the guest expects.  Every boot is a fresh overlay: nothing written in the guest outlives stop (or run).
+basesetup() {
+    vmdir=$out/work/vm-$name ctr=dev-vm-$name port=2222
+    vmmem=${DEV_VM_MEM:-6144M}          # what the vmactions CI gives them; OpenIndiana's pkg needs most of it
+    [ -f "$(file)" ] || die "$(file) is missing"
+    prof=$root/mirror/vm/$name.profile.json
+    disk_if=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["disk_if"])' "$prof") || die "cannot read $prof"
+    nic=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["net_card"])' "$prof") || die "cannot read $prof"
+}
+basessh() { vmx ssh $sopts -i /vm/key -o BatchMode=yes -p $port root@127.0.0.1 "$@"; }
+baseboot() {
+    other=$(docker ps --format '{{.Names}}' | grep '^dev-' | grep -vx "$ctr" || true)
+    [ -z "$other" ] || die "another dev container is running ($other): one at a time"
+    docker rm -f "$ctr" >/dev/null 2>&1 || true
+    mkdir -p "$vmdir"
+    docker run -d --init --name "$ctr" --device /dev/kvm --cpuset-cpus "$cpus" --memory 9g \
+        -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" alpine:edge sleep infinity >/dev/null
+    vmx sh -c 'apk add --no-cache qemu-system-x86_64 qemu-img openssh-client socat >/dev/null 2>&1' || die "cannot install qemu in the container"
+    vmx sh -c "rm -f /vm/work.qcow2 /vm/*.sock /vm/console.log /vm/key; install -m 600 /mirror/vm/$name-host.id_rsa /vm/key; qemu-img create -q -f qcow2 -b /mirror/$base -F qcow2 /vm/work.qcow2"
+    case $disk_if in
+    ide)    drive="-drive file=/vm/work.qcow2,format=qcow2,if=ide" ;;
+    sata)   drive="-drive file=/vm/work.qcow2,format=qcow2,if=none,id=d0 -device ich9-ahci,id=ahci0 -device ide-hd,bus=ahci0.0,drive=d0" ;;
+    virtio) drive="-drive file=/vm/work.qcow2,format=qcow2,if=virtio" ;;
+    *)      die "$name: unknown disk_if $disk_if" ;;
+    esac
+    vmx sh -c "qemu-system-x86_64 -enable-kvm -cpu host -m $vmmem -smp 2 -machine pc,hpet=off,smm=off,vmport=off -rtc base=utc -display none \
+        -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off \
+        $drive -netdev user,id=n0,hostfwd=tcp::$port-:22 -device $nic,netdev=n0 >/vm/qemu.log 2>&1 &"
+    i=0; until basessh true </dev/null >/dev/null 2>&1; do
+        i=$((i+1)); qalive || die "QEMU exited ($vmdir/qemu.log)"; [ $i -gt 120 ] && die "no ssh to $name ($vmdir/console.log)"; sleep 5; done
+}
+basehalt() {
+    if vmrunning; then
+        case $family in openindiana) off='init 5' ;; *) off='shutdown -p now' ;; esac
+        basessh "$off" </dev/null >/dev/null 2>&1 || true
+        i=0; while qalive; do i=$((i+1)); [ $i -gt 60 ] && die "$name did not halt"; sleep 5; done
+    fi
+    docker rm -f "$ctr" >/dev/null 2>&1 || true
+}
+b_run() {
+    basesetup; started=
+    vmrunning || { baseboot; started=1; }
+    [ $# -gt 0 ] || set -- uname -a
+    st=0
+    if [ -n "${DEV_SYNC:-}" ]; then       # as for the other VMs: copy the working directory in, and the results back
+        tar -cf - . | basessh 'rm -rf work && mkdir work && cd work && tar -xf -'
+        basessh "cd work && $*" </dev/null || st=$?
+        basessh 'cd work && tar -cf - .' </dev/null | tar -xf - || true
+    else
+        basessh "$*" </dev/null || st=$?
+    fi
+    [ -z "$started" ] || basehalt
+    return $st
+}
+b_ssh() {
+    basesetup
+    vmrunning || baseboot
+    [ $# -gt 0 ] || { echo "root on $name, inside container $ctr; dev-images stop $name ends it"; set -- 'exec "$SHELL" -l'; }
+    t=-t; [ -t 0 ] || t=
+    basessh $t "$*"
+}
+b_stop() { basesetup; basehalt; echo "$name: stopped"; }
+
 cmd=${1:-}; [ $# -gt 0 ] && shift
 case $cmd in
 list)
@@ -240,7 +304,7 @@ build|save|load|run|ssh|stop)
     case $kind in
     container) case $cmd in ssh|stop) die "$name is a container: use run";; esac; c_${cmd} "$@" ;;
     vm) v_${cmd} "$@" ;;
-    base) die "$name is a base image only: dev-images cannot $cmd it yet" ;;
+    base) case $cmd in run|ssh|stop) b_${cmd} "$@" ;; *) die "$name is a ready-made image: run, ssh or stop";; esac ;;
     esac ;;
 *) die "usage: dev-images list|build|save|load|verify|run|ssh|stop [NAME] [ARGS]" ;;
 esac
