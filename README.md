@@ -198,7 +198,7 @@ finds both clean.
 ## Development environments (dev/)
 
 `dev/dev-images` starts Linux and BSD/illumos systems to build and test
-software on.  It needs only Docker and, for the virtual machines, `/dev/kvm`.
+software on (and macOS).  It needs only Docker and, for the virtual machines, `/dev/kvm`.
 `dev/dev-images list` shows what is there and what is missing;
 `dev/images.conf` is the table.
 
@@ -219,6 +219,7 @@ software on.  It needs only Docker and, for the virtual machines, `/dev/kvm`.
 | `ghostbsd-26.2`      | GhostBSD 26.2        | base      | downloaded |
 | `hardenedbsd-15`     | HardenedBSD 15       | base      | downloaded |
 | `midnightbsd-4.1.0`  | MidnightBSD 4.1.0    | base      | downloaded |
+| `macos-14.8`         | macOS Sonoma 14.8    | base      | installed by hand |
 
 **Containers and built VMs** are made once, then run:
 
@@ -253,6 +254,17 @@ dev/dev-images run NAME uname -a
 | `ghostbsd-26.2`      | ghostbsd-builder v2.0.9 |
 | `hardenedbsd-15`     | hardenedbsd-builder v2.0.1 |
 | `midnightbsd-4.1.0`  | midnightbsd-builder v2.1.0 |
+
+**macOS** (`macos-14.8`) is used the same way, `dev/dev-images ssh macos-14.8`
+for a root shell with no window, but it cannot be downloaded ready made and
+must not be passed on: Apple's licence allows macOS in a virtual machine only
+on Apple hardware.  It was installed from Apple's recovery image with
+<https://github.com/kholia/OSX-KVM> (commit 4c378a4), has the Command Line
+Tools (clang, make), and root logs in with a key.  Its files in `mirror/vm/`:
+`macos-14.8.qcow2`, `.opencore.qcow2`, `.ovmf-code.fd` and `.ovmf-vars.fd`
+(from OSX-KVM), `-host.id_rsa` (the key), and `.profile.json`, which also
+holds the `osk` string that OSX-KVM's `OpenCore-Boot.sh` gives to QEMU.
+Sonoma's support ended in September 2026; macOS 26 is the image to add next.
 
 ## AT&T 3B2
 

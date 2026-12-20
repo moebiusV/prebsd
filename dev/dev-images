@@ -230,6 +230,8 @@ basesetup() {
     prof=$root/mirror/vm/$name.profile.json
     disk_if=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["disk_if"])' "$prof") || die "cannot read $prof"
     nic=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["net_card"])' "$prof") || die "cannot read $prof"
+    osk=
+    [ $family != macos ] || osk=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["osk"])' "$prof") || die "cannot read $prof"
 }
 basessh() { vmx ssh $sopts -i /vm/key -o BatchMode=yes -p $port root@127.0.0.1 "$@"; }
 baseboot() {
@@ -241,21 +243,35 @@ baseboot() {
         -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" alpine:edge sleep infinity >/dev/null
     vmx sh -c 'apk add --no-cache qemu-system-x86_64 qemu-img openssh-client socat >/dev/null 2>&1' || die "cannot install qemu in the container"
     vmx sh -c "rm -f /vm/work.qcow2 /vm/*.sock /vm/console.log /vm/key; install -m 600 /mirror/vm/$name-host.id_rsa /vm/key; qemu-img create -q -f qcow2 -b /mirror/$base -F qcow2 /vm/work.qcow2"
+    wait=120                            # tries, five seconds apart
     case $disk_if in
+    macos)  # OpenCore boots the disk; the firmware, its variables and OpenCore are files beside the image
+            wait=240
+            vmx cp /mirror/vm/$name.ovmf-vars.fd /vm/vars.fd ;;
     ide)    drive="-drive file=/vm/work.qcow2,format=qcow2,if=ide" ;;
     sata)   drive="-drive file=/vm/work.qcow2,format=qcow2,if=none,id=d0 -device ich9-ahci,id=ahci0 -device ide-hd,bus=ahci0.0,drive=d0" ;;
     virtio) drive="-drive file=/vm/work.qcow2,format=qcow2,if=virtio" ;;
     *)      die "$name: unknown disk_if $disk_if" ;;
     esac
-    vmx sh -c "qemu-system-x86_64 -enable-kvm -cpu host -m $vmmem -smp 2 -machine pc,hpet=off,smm=off,vmport=off -rtc base=utc -display none \
+    machine="-cpu host -smp 2 -machine pc,hpet=off,smm=off,vmport=off -rtc base=utc"
+    if [ $disk_if = macos ]; then
+        machine="-cpu Skylake-Client,-hle,-rtm,kvm=on,vendor=GenuineIntel,+invtsc,vmware-cpuid-freq=on,+ssse3,+sse4.2,+popcnt,+avx,+aes,+xsave,+xsaveopt"
+        machine="$machine -smp 4,cores=2,sockets=1 -machine q35 -device qemu-xhci,id=xhci -device usb-kbd,bus=xhci.0 -device usb-tablet,bus=xhci.0"
+        machine="$machine -device isa-applesmc,osk='$osk' -smbios type=2 -device vmware-svga"
+        machine="$machine -drive if=pflash,format=raw,readonly=on,file=/mirror/vm/$name.ovmf-code.fd -drive if=pflash,format=raw,file=/vm/vars.fd"
+        drive="-device ich9-ahci,id=sata"
+        drive="$drive -drive id=oc,if=none,snapshot=on,format=qcow2,file=/mirror/vm/$name.opencore.qcow2 -device ide-hd,bus=sata.2,drive=oc"
+        drive="$drive -drive id=hd,if=none,format=qcow2,file=/vm/work.qcow2 -device ide-hd,bus=sata.4,drive=hd"
+    fi
+    vmx sh -c "qemu-system-x86_64 -enable-kvm -m $vmmem $machine -display none \
         -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off \
         $drive -netdev user,id=n0,hostfwd=tcp::$port-:22 -device $nic,netdev=n0 >/vm/qemu.log 2>&1 &"
     i=0; until basessh true </dev/null >/dev/null 2>&1; do
-        i=$((i+1)); qalive || die "QEMU exited ($vmdir/qemu.log)"; [ $i -gt 120 ] && die "no ssh to $name ($vmdir/console.log)"; sleep 5; done
+        i=$((i+1)); qalive || die "QEMU exited ($vmdir/qemu.log)"; [ $i -gt $wait ] && die "no ssh to $name ($vmdir/console.log)"; sleep 5; done
 }
 basehalt() {
     if vmrunning; then
-        case $family in openindiana) off='init 5' ;; *) off='shutdown -p now' ;; esac
+        case $family in openindiana) off='init 5' ;; macos) off='shutdown -h now' ;; *) off='shutdown -p now' ;; esac
         basessh "$off" </dev/null >/dev/null 2>&1 || true
         i=0; while qalive; do i=$((i+1)); [ $i -gt 60 ] && die "$name did not halt"; sleep 5; done
     fi
