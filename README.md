@@ -195,6 +195,65 @@ given one on the root it is checking, reports that file as unreferenced, with
 a bad free list.  It says the same of the untouched disk; `fsck.filsys -n`
 finds both clean.
 
+## Development environments (dev/)
+
+`dev/dev-images` starts Linux and BSD/illumos systems to build and test
+software on.  It needs only Docker and, for the virtual machines, `/dev/kvm`.
+`dev/dev-images list` shows what is there and what is missing;
+`dev/images.conf` is the table.
+
+| name                 | system               | kind      | made by |
+|----------------------|----------------------|-----------|---------|
+| `debian-sid-amd64`   | Debian sid           | container | `build` |
+| `debian-sid-i386`    | Debian sid, i386     | container | `build` |
+| `debian-sid-s390x`   | Debian sid, s390x (big-endian) | container | `build` |
+| `alpine-edge-amd64`  | Alpine edge (musl)   | container | `build` |
+| `alpine-edge-i386`   | Alpine edge, i386    | container | `build` |
+| `freebsd-15.0-amd64` | FreeBSD 15.0         | VM        | `build` |
+| `openbsd-8.0-amd64`  | OpenBSD 8.0          | VM        | `build` |
+| `openbsd-8.0-i386`   | OpenBSD 8.0, i386    | VM        | `build` |
+| `netbsd-11.0-amd64`  | NetBSD 11.0          | VM        | `build` |
+| `netbsd-11.0-i386`   | NetBSD 11.0, i386    | VM        | `build` |
+| `dragonflybsd-6.4.2` | DragonFly BSD 6.4.2  | base      | downloaded |
+| `openindiana-202610` | OpenIndiana (illumos)| base      | downloaded |
+| `ghostbsd-26.2`      | GhostBSD 26.2        | base      | downloaded |
+| `hardenedbsd-15`     | HardenedBSD 15       | base      | downloaded |
+| `midnightbsd-4.1.0`  | MidnightBSD 4.1.0    | base      | downloaded |
+
+**Containers and built VMs** are made once, then run:
+
+```
+dev/dev-images build NAME          # install the packages of dev/packages/ on the base
+dev/dev-images save NAME           # smoke test it and keep it under mirror/dev/
+dev/dev-images run NAME make check # in the current directory (DEV_SYNC=1 for a VM)
+```
+
+The i386 OpenBSD and NetBSD machines are installed from their install media
+(`dev/prep/fetch-inputs iso`).  The other three VMs start from the images of
+<https://github.com/cross-platform-actions>, put in `mirror/vm/`:
+`freebsd-15.0-x86-64.qcow2` (freebsd-builder v0.17.0),
+`openbsd-8.0-x86-64.qcow2` (openbsd-builder v0.15.0) and
+`netbsd-11.0-x86-64.tar.zst` (netbsd-builder v1.2.0).
+
+**Base images** are the ready-made guests of <https://github.com/anyvm-org>,
+used as they are: `run`, `ssh` and `stop`, as root, with 6 GB of memory
+(`DEV_VM_MEM` changes it) and a fresh disk at every boot.  Put these files of
+the release in `mirror/vm/`: `NAME.qcow2.zst` (with its `.zst.1`, ... parts if
+it has them), `NAME-host.id_rsa` and `NAME.profile.json`; then
+
+```
+cd mirror/vm && cat NAME.qcow2.zst* | zstd -d -o NAME.qcow2 && cd ../..
+dev/dev-images run NAME uname -a
+```
+
+| name | release |
+|------|---------|
+| `dragonflybsd-6.4.2` | dragonflybsd-builder v2.0.8 |
+| `openindiana-202610` | openindiana-builder v2.1.6 |
+| `ghostbsd-26.2`      | ghostbsd-builder v2.0.9 |
+| `hardenedbsd-15`     | hardenedbsd-builder v2.0.1 |
+| `midnightbsd-4.1.0`  | midnightbsd-builder v2.1.0 |
+
 ## AT&T 3B2
 
 The 3B2 (WE32100, big-endian) was AT&T's own porting base for System V
