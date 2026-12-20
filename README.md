@@ -222,6 +222,7 @@ software on (and macOS).  It needs only Docker and, for the virtual machines, `/
 | `midnightbsd-4.1.0`  | MidnightBSD 4.1.0    | base      | downloaded |
 | `macos-14.8`         | macOS Sonoma 14.8    | base      | installed by hand |
 | `macos-15.8`         | macOS Sequoia 15.8   | base      | upgraded from 14.8 |
+| `macos-26.7`         | macOS Tahoe 26.7     | base      | upgraded from 15.8 |
 
 **Containers and built VMs** are made once, then run:
 
