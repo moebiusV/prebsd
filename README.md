@@ -59,6 +59,7 @@ rather than crawling the tree file-by-file.
 | `32v`            | 32V tape, install| yes | yes | prebsd runs `vax/tdcopy.py`, `vax/install32v.py` when the disk is missing |
 | `32v-disk`       | 32V, RP06, VAX   | yes | yes | `unix` at `file :`               |
 | `32v-disk-original` | 32V, RP06, as built | yes | yes | not booted: the disk before repair, for fsck |
+| `v8-disk`        | V8, RP06, VAX-11/780 | yes | yes | boots by itself, `root` at `login:` |
 | `tops10-603-ka`  | TOPS-10 6.03, 4 RP03, KA10 | — | no | `SYSTEM` -> `SCHED` -> date (see `pdp10/README.md`); MTA0 an input tape, MTA1 the DECUS 10-03 tape: imp72's oracle |
 | `tops10-603-ki`  | TOPS-10 6.03, 4 RP03, KI10 | — | no | same, with the same tapes; disks made by `pdp10/install-ki.sh`, or taken from `dist/` |
 
@@ -373,6 +374,7 @@ Where each image came from, who made it, and the page it was fetched from:
 | V7 (pure install) | narukeh | <https://github.com/narukeh/research_unix_v7> (`rp06-0.disk.xz`) | <https://github.com/narukeh/research_unix_v7> |
 | V7 (tape) | Keith Bostic / gunkies | gunkies install guide | <https://gunkies.org/wiki/Installing_v7_on_SIMH> |
 | 32V (tape) | TUHS / Caldera | 32V distribution tape | <https://www.tuhs.org/Archive/> |
+| V8 (`v8-disk`) | TUHS, from Dan Cross's copy of the V8 distribution | installed by <https://github.com/timnewsham/myv8> | <https://www.tuhs.org/Archive/Distributions/Research/Dan_Cross_v8/> |
 | TOPS-10 6.03 KA10 (4 RP03) | PiDP-10 project, from Richard Cornwell's tapes | <https://obsolescence.dev/pidp10-sw/tops603ka.zip> | <https://obsolescence.dev/pdp10.html> |
 | TOPS-10 6.03 KI10 (system tape) | Richard Cornwell | <https://sky-visions.com/dec/tops603/tapes/kidp_system.tap.bz2> | <https://sky-visions.com/dec/tops10.shtml> |
 | DECUS 10 library tape 3 (IMP72 and others) | DECUS; imaged by Trailing Edge | <https://pdp-10.trailing-edge.com/tapes/decuslib10-03.tap.bz2> | <https://pdp-10.trailing-edge.com/> |
@@ -400,6 +402,12 @@ access times of the programs the boot ran.  The TOPS-10 KI10 packs that
 twenty-minute restore.  Both are
 also listed in `images.json` — `v7-bostic` and `32v-disk` (`./fetch` grabs the
 gzip straight from `dist/`) — so they boot without running the install.
+The V8 disk and its boot program (`v8-rp06.disk`, `v8-boot`) were likewise
+built by this project and are served from `dist/`.  Nokia Bell Labs stated in
+2017 that it will not assert its copyright in V8, V9 and V10 against
+non-commercial use; that permission covers no other use.  The statement is in
+`dist/nokia-v8-v9-v10-statement.pdf` and in the comments of `ini/v8.ini`; keep it
+with any copy.
 Every other file of `images.json` has a copy in `dist/` too (as fetched, or
 gzipped), so that it survives if its site goes: the UNIX PC disks, floppies
 and ROMs, the TOPS-10 packs and tape, Xenix, Coherent, System III and V, and

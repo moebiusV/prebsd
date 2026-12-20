@@ -264,6 +264,32 @@
       ]
     },
     {
+      "name": "v8-disk",
+      "description": "Eighth Edition, RP06, VAX-11/780",
+      "provenance": "prebsd (installed from the TUHS V8 tape with github.com/timnewsham/myv8, checked by V8's own fsck)",
+      "ini": "v8.ini",
+      "simh": "vax780",
+      "boot": ">login:|root># ",
+      "cc": true,
+      "src": true,
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/v8-rp06.disk.gz",
+          "to": "v8-rp06.disk",
+          "sha256": "cb394f0b7eb79a0e98621cf11fc661d593564ae9a6da03640e5b559dc36fc6f9"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/v8-boot.gz",
+          "to": "v8-boot",
+          "sha256": "c2f2f5d594010769e44e29baed65d9ef9b196e4079596a52b4831503712d22df"
+        }
+      ],
+      "mount": [
+        "mount.filsys -v v8 v8-rp06.disk mnt",
+        "mount.filsys -v v8 -o offset=25253888 v8-rp06.disk mnt/usr"
+      ]
+    },
+    {
       "name": "bsd29",
       "description": "2.9BSD, RL02, PDP-11/70",
       "provenance": "ftp.math.utah.edu 29bsd.dsk.gz; free list rebuilt (fsck -s)",
