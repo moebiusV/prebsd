@@ -2,6 +2,13 @@ prebsd NEWS
 ==========
 
 unreleased
+  * dev-images: openbsd-5.4-amd64, the last OpenBSD before the 5.5 time_t change that broke UFS0 (4.3BSD
+    format): its newfs -O 0 volumes mount and write.  Installed from install54.iso (rsync.bg.gentoo.org keeps it;
+    no mirror of OpenBSD itself does).  installer.py has a rule set for 5.4's prompts ("openbsd54"), which end at
+    a shell prompt and are answered with halt; the image has a static address (QEMU's user network: 10.0.2.15),
+    because 5.4's dhclient quits at boot when the virtual card reports link down; vmhalt uses halt -p (5.4's
+    shutdown refuses -p without -h) and vmboot's no-carrier workaround uses dhclient.  It has cc, gcc and make and
+    no packages.
   * dev-images: openbsd-7.4-amd64, for UFS0 (newfs -O 0), which OpenBSD removed in 7.5.  It runs in the emulator
     with root logging in over ssh; its kernel panics on mounting a UFS0 volume, so such volumes are made and
     fsck'd, not mounted.

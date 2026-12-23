@@ -59,7 +59,7 @@ vmsetup() {
     acc="-enable-kvm -cpu host"
     if [ $arch = i386 ]; then port=$((port + 10)); boot=bios; fi
     # the 7.4 amd64 installer is booted through the BIOS and writes an MBR disk, so the guest boots that way too (8.0's ready-made image is UEFI)
-    [ $family$arch$version = openbsdamd647.4 ] && boot=bios
+    oldobsd && boot=bios
     # its kernel takes a page fault in memset (rep stosb) under KVM on this AMD host, with or without the fast-string features masked
     # (-cpu host,-erms,-fsrm): it runs in the emulator, like the i386 guests
     [ $family$arch$version = openbsdamd647.4 ] && acc="-accel tcg -cpu max"
@@ -108,14 +108,14 @@ vmboot() {
         # the image's network card comes up with no carrier: log in on the console and bring the interface up again
         i=0; while ! vmx grep -q 'starting local daemons' /vm/console.log 2>/dev/null; do i=$((i+1)); [ $i -gt 90 ] && die "no boot"; sleep 5; done
         sleep 25
-        python3 -I "$here/type.py" root runner 'ifconfig vio0 down; ifconfig vio0 up; sleep 3; dhcpleasectl vio0' | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null
+        python3 -I "$here/type.py" root runner "ifconfig vio0 down; ifconfig vio0 up; sleep 3; $([ "$version" = 5.4 ] && echo 'dhclient vio0' || echo 'dhcpleasectl vio0')" | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null
     fi
     i=0; until vmup; do i=$((i+1)); [ $i -gt 90 ] && die "no ssh to $name"; sleep 5; done
 }
 # vmhalt: shut down from inside, wait for QEMU to exit, stop the container
 vmhalt() {
     if vmrunning; then
-        if rootlogin; then vmssh root '/sbin/shutdown -p now' </dev/null >/dev/null 2>&1 || true
+        if rootlogin; then vmssh root "$([ "$version" = 5.4 ] && echo '/sbin/halt -p' || echo '/sbin/shutdown -p now')" </dev/null >/dev/null 2>&1 || true
         else vmssh runner 'sudo shutdown -p now' </dev/null >/dev/null 2>&1 || true; fi
         i=0; while qalive; do i=$((i+1)); [ $i -gt 60 ] && die "$name did not halt"; sleep 5; done
     fi
@@ -130,7 +130,9 @@ vmenv() {
     esac
 }
 # the images with no sudo, where root logs in over ssh (installed by hand: NetBSD, OpenBSD i386, OpenBSD 7.4 amd64)
-rootlogin() { [ $family = netbsd ] || [ $family$arch = openbsdi386 ] || [ $family$arch$version = openbsdamd647.4 ]; }
+# OpenBSD amd64 guests installed by hand from an ISO (7.4, 5.4): BIOS boot, root logs in over ssh, no sudo
+oldobsd() { [ $family$arch = openbsdamd64 ] && [ "$version" != 8.0 ]; }
+rootlogin() { [ $family = netbsd ] || [ $family$arch = openbsdi386 ] || oldobsd; }
 vmroot() { if rootlogin; then vmssh root "$@"; else vmssh runner sudo "$@"; fi; }
 vmsmoke() { vmssh runner "env $(vmenv) sh -s" < "$here/guest/smoke.sh"; }
 
@@ -159,7 +161,7 @@ vminstall() {
         # the loader's prompt is on the VGA console: type "set tty com0" into it (the keys wait in the BIOS buffer); the loader then prints its
         # prompt on the serial line, where installer.py answers "boot" and the installer
         ( sleep "${DEV_BOOT_WAIT:-2}"; python3 -I "$here/type.py" 'set tty com0' | vmx socat -t 3 - UNIX-CONNECT:/vm/mon.sock >/dev/null ) &
-        vmx python3 -I /tools/installer.py "$family" /vm/ser.sock > "$vmdir/install.log" || { tail -n 30 "$vmdir/install.log"; die "installer did not finish ($vmdir/install.log)"; }
+        vmx python3 -I /tools/installer.py "$family$([ "$version" = 5.4 ] && echo 54)" /vm/ser.sock > "$vmdir/install.log" || { tail -n 30 "$vmdir/install.log"; die "installer did not finish ($vmdir/install.log)"; }
     fi
     echo quit | vmx socat - UNIX-CONNECT:/vm/mon.sock >/dev/null 2>&1 || true
     i=0; while qalive; do i=$((i+1)); [ $i -gt 12 ] && break; sleep 5; done
@@ -176,7 +178,7 @@ v_build() {
     vmboot "$disk" "$fmt"
     out_=$(vmroot env $(vmenv) sh -s $family $(pkglist) < "$here/guest/install-bsd.sh") || true
     echo "$out_" | tail -n 3
-    { [ $family$arch = openbsdi386 ] || [ $family$arch$version = openbsdamd647.4 ]; } && vmroot 'echo "permit nopass keepenv runner" > /etc/doas.conf; chmod 600 /etc/doas.conf' </dev/null
+    { [ $family$arch = openbsdi386 ] || oldobsd; } && vmroot 'echo "permit nopass keepenv runner" > /etc/doas.conf; chmod 600 /etc/doas.conf' </dev/null
     # OpenBSD 7.4 amd64 takes a page fault in memset a few minutes after boot, while reorder_kernel (find, sort, ctfconv) relinks the kernel,
     # with KVM or without; this guest only runs newfs and fsck, so the relink is switched off
     [ $family$arch$version = openbsdamd647.4 ] && vmroot 'chmod 000 /usr/libexec/reorder_kernel' </dev/null

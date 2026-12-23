@@ -1,5 +1,16 @@
 2026-12-23  David Walther
 
+	* dev/images.conf, dev/launch/guests.table, dev/installer.py, dev/dev-images: openbsd-5.4-amd64
+	(install54.iso, SHA256 9b59c031a0a2c127f824449294be9a88a05624ccf179b0d1b44d714f13b68448, from
+	rsync.bg.gentoo.org/pub/OpenBSD/5.4/amd64).  installer.py: rule set openbsd54, chosen by dev-images when the
+	version is 5.4: "(I)nstall, (U)pgrade or (S)hell?", "Which one do you wish to configure?", "Which one should
+	com0 use?", "Password for runner account?", "disable sshd(8) logins to root?" (no), "Which one contains the
+	install media?", and halt at the closing shell prompt.  dev-images: oldobsd() names the hand-installed OpenBSD
+	amd64 guests (7.4, 5.4: BIOS boot, root over ssh, no sudo); vmhalt runs halt -p on 5.4; vmboot's workaround for
+	the card with no carrier runs dhclient on 5.4 (no dhcpleasectl).  The image sets vio0 to 10.0.2.15 itself.
+
+2026-12-23  David Walther
+
 	* dev/images.conf, dev/launch/guests.table, dev/dev-images: openbsd-7.4-amd64, installed from install74.iso
 	(mirror/dev/iso; the installer is no longer on the main OpenBSD mirror: mirror.aarnet.edu.au has it): the last
 	OpenBSD whose newfs makes UFS0 (-O 0).  It boots through the BIOS (the installer writes an MBR disk), in the

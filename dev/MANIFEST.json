@@ -206,6 +206,23 @@
       "use": "dev-images run netbsd-11.0-sparc64 [cmd]",
       "version": "11.0"
     },
+    "openbsd-5.4-amd64": {
+      "arch": "amd64",
+      "base": "install:install54.iso",
+      "built": "2026-12-23",
+      "file": "dev-openbsd-5.4-amd64.qcow2",
+      "kind": "vm",
+      "login": "runner/runner (sudo)",
+      "missing": "",
+      "os": "openbsd",
+      "packages": "packages/openbsd.txt",
+      "platform": "amd64",
+      "sha256": "c3b6a16ec3a6ad69c8fee14dd2f9b1eb76bb633642a751bc924a525396b96f92",
+      "size": 175229440,
+      "smoke": "hello -1 -2 8;make: make: unknown option -- -;gmake: absent;cmake: absent;git: absent;python3: absent;clang: absent;llvm-config: absent;ld.lld: absent;ccache: absent;",
+      "use": "dev-images run openbsd-5.4-amd64 [cmd]",
+      "version": "5.4"
+    },
     "openbsd-7.4-amd64": {
       "arch": "amd64",
       "base": "install:install74.iso",

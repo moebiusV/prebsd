@@ -44,7 +44,26 @@ OPENBSD = [
     (r"Continue without verification\? \[\w+\]\s*$", "yes"),
     (r"Exit to \(S\)hell, \(H\)alt or \(R\)eboot\? \[\w+\]\s*$", "h"),
 ]
-RULES = {"openbsd": (OPENBSD, r"has halted|Please press any key to reboot|halted\.")}
+# OpenBSD 5.4 (the last release before the time_t change of 5.5: UFS0 still mounts): the same installer, with these prompts different
+OPENBSD54 = [
+    (r"successfully completed!.*# $", "halt"),                                    # 5.4 ends at a shell prompt, with no Exit to (S)hell, (H)alt or (R)eboot question
+    (r"Which one contains the install media\? .*\]\s*$", ""),                 # 5.4 wording; [cd0]
+    (r"Password for runner account\? \(will not echo\)\s*$", "runner"),         # 5.4 wording: "account", not "user runner"
+    (r"Password for runner account\? \(again\)\s*$", "runner"),
+    (r"disable sshd\(8\) logins to root\? .*\]\s*$", "no"),                  # 5.4: asked once a user is set up; no = root may log in over ssh
+    (r"Which one should com0 use\? .*\]\s*$", ""),                          # 5.4 wording of the speed prompt
+    (r"Which one do you wish to configure\? .*\]\s*$", ""),                 # 5.4 wording: the interface, then [done]
+    (r"\(I\)nstall, \(U\)pgrade or \(S\)hell\? ", "i"),                  # no (A)utoinstall in 5.4
+    (r"Start ntpd\(8\) by default\? .*\]\s*$", ""),
+    (r"Use DUIDs rather than device names in fstab\? .*\]\s*$", ""),
+    (r"Choose your keyboard layout .*\]\s*$", ""),
+    (r"Which CD-ROM contains the install media\? .*\]\s*$", ""),
+    (r"Location of sets\? .*\]\s*$", ""),                      # [cd]: "cd0" is not a choice here
+    (r"DNS nameservers?\? .*\]\s*$", ""),
+    (r"Full (?:user )?name for (?:user )?runner\? \[.*\]\s*$", ""),
+] + [r for r in OPENBSD if not r[0].startswith(("Location of sets", "DNS nameservers", "Full name for user"))]
+RULES = {"openbsd": (OPENBSD, r"has halted|Please press any key to reboot|halted\."),
+         "openbsd54": (OPENBSD54, r"has halted|Please press any key to reboot|halted\.")}
 
 def main():
     rules, done = RULES[sys.argv[1]]
