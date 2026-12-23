@@ -89,7 +89,7 @@ qemu_line() {
 drive() {   # drive FILE
     case $g_disk in
     virtio) echo "-drive file=$1,format=qcow2,if=virtio,discard=unmap,detect-zeroes=unmap" ;;
-    ide)    echo "-drive file=$1,format=qcow2,if=ide,discard=unmap,detect-zeroes=unmap" ;;
+    ide)    echo "-drive file=$1,format=qcow2,if=ide" ;;   # no unmap on IDE (not the cause of the sparc64 IDE wedge; see DEV_WORKFS in dev-images)
     esac
 }
 
@@ -248,6 +248,14 @@ ssh|wait)
         until sshq true </dev/null >/dev/null 2>&1; do
             i=$((i+1)); [ $i -le 160 ] || die "no ssh to $name after 40 minutes (launch console $name)"
             docker exec "$ctr" pgrep qemu-system >/dev/null 2>&1 || die "QEMU of $name exited (see $dir/qemu.log)"
+            # OpenBIOS (powerpc, sparc64) sometimes finds no boot file on the disk and stops at its prompt, though the same disk boots the next
+            # time: reset the machine through the monitor (at most three times)
+            # (only the console text after the last reset counts: the log belongs to root in the container and is not truncated here)
+            if tail -c +$(( ${mark:-0} + 1 )) "$dir/console.log" 2>/dev/null | tail -c 400 | tr -d '\000' | grep -aq 'No valid state has been set' && [ ${resets:-0} -lt 3 ]; then
+                resets=$(( ${resets:-0} + 1 )); echo "launch: $name stopped at the firmware prompt, resetting ($resets)" >&2
+                mark=$(wc -c < "$dir/console.log")
+                docker exec "$ctr" sh -c 'printf "system_reset\n" | socat - UNIX-CONNECT:/vm/mon.sock' >/dev/null 2>&1 || true
+            fi
             sleep 15
         done
     else

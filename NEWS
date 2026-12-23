@@ -2,6 +2,12 @@ prebsd NEWS
 ==========
 
 unreleased
+  * dev-images: DEV_WORKFS=tmpfs|mfs keeps a DEV_SYNC work directory in memory (the sparc64
+    guests' emulated IDE controller wedges under large writes); DEV_ROOT=1 runs vm guests as
+    root; commands get a PATH that includes the BSD sbin and /usr/pkg directories.
+  * launch: wait resets a machine whose OpenBIOS stopped at its prompt; zero fills every
+    disk-backed mount point.  IDE drives are attached without discard/unmap (it was not the cause
+    of the sparc64 IDE wedge, and the option is not needed there); virtio and SCSI drives keep it.
   * dev-images: a new kind, emu, for guests run under QEMU's software emulation by
     dev/launch/launch: FreeBSD 14.5 i386 and powerpc, FreeBSD 15.0 powerpc64, NetBSD
     11.0 macppc and sparc64, OpenBSD 8.0 sparc64 and macppc: every byte order and

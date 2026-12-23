@@ -1,5 +1,17 @@
 2026-12-22  David Walther
 
+	* dev/launch/launch: zero fills every /dev-backed mount point, not only /; wait resets the
+	machine through the monitor (up to three times) when OpenBIOS stops at its prompt ("No valid
+	state has been set"), reading only the console text after the last reset; IDE drives no longer
+	get discard=unmap,detect-zeroes=unmap (virtio and SCSI keep them).
+	* dev/dev-images: emu guests run commands with /sbin, /usr/sbin and /usr/pkg/bin in PATH;
+	DEV_WORKFS=tmpfs|mfs (size DEV_WORKFS_MB) puts the DEV_SYNC work directory in memory, because
+	the emulated IDE controller of the sparc64 machines loses interrupts under a few hundred
+	megabytes of writes; DEV_ROOT=1 runs vm guests as root where the image allows root to log in
+	(NetBSD, OpenBSD i386).
+
+2026-12-22  David Walther
+
 	* dev/launch/launch: overlays (run OVERLAY, overlays, keep, thaw, drop, reset), compact and zero;
 	drives with discard=unmap,detect-zeroes=unmap; table rows for the Linux guests.
 	* dev/dev-images: DEV_FROM bakes a kept overlay into the saved disk; save zero-fills the guest

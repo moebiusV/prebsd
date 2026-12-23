@@ -203,12 +203,18 @@ v_run() {
     vmrunning || { vmboot "/mirror/dev/dev-$name.qcow2" qcow2; started=1; }
     [ $# -gt 0 ] || set -- sh
     st=0
+    # DEV_ROOT=1 runs as root where the image lets root log in over ssh (NetBSD, OpenBSD i386): its runner has no sudo or doas
+    ru=runner
+    if [ -n "${DEV_ROOT:-}" ]; then
+        if [ $family = netbsd ] || [ $family$arch = openbsdi386 ]; then ru=root; else die "DEV_ROOT: $name does not let root log in"; fi
+    fi
+    gp='PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/pkg/bin:/usr/pkg/sbin:/usr/local/bin:/usr/local/sbin:$PATH; export PATH;'
     if [ -n "${DEV_SYNC:-}" ]; then       # DEV_SYNC=1: copy the working directory in, and the results back
-        tar -cf - . | vmssh runner 'rm -rf work && mkdir work && tar -xf - -C work'
-        vmssh runner "cd work && env $(vmenv) $*" </dev/null || st=$?
-        vmssh runner 'tar -cf - -C work .' </dev/null | tar -xf - || true
+        tar -cf - . | vmssh $ru 'rm -rf work && mkdir work && tar -xf - -C work'
+        vmssh $ru "$gp cd work && env $(vmenv) $*" </dev/null || st=$?
+        vmssh $ru 'tar -cf - -C work .' </dev/null | tar -xf - || true
     else
-        vmssh runner "env $(vmenv) $*" </dev/null || st=$?
+        vmssh $ru "$gp env $(vmenv) $*" </dev/null || st=$?
     fi
     [ -z "$started" ] || vmhalt
     return $st
@@ -345,12 +351,21 @@ e_run() {
     if ! docker ps --format '{{.Names}}' | grep -qx "dev-$name"; then e_up || { "$launch" stop "$name" >/dev/null 2>&1; die "$name does not boot to ssh"; }; started=1; fi
     [ $# -gt 0 ] || set -- uname -a
     st=0
+    # a non-login ssh shell on the BSDs has no /sbin or /usr/pkg/bin in its PATH
+    gp='PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/pkg/bin:/usr/pkg/sbin:/usr/local/bin:/usr/local/sbin:$PATH; export PATH;'
     if [ -n "${DEV_SYNC:-}" ]; then
-        tar -cf - . | "$launch" ssh "$name" 'rm -rf work && mkdir work && cd work && tar -xf -'
-        "$launch" ssh "$name" "cd work && $*" </dev/null || st=$?
-        "$launch" ssh "$name" 'cd work && tar -cf - .' </dev/null | tar -xf - || true
+        # DEV_WORKFS=tmpfs or mfs puts the work directory in memory: the emulated IDE controller of the sparc64 machines loses interrupts
+        # (and the guest hangs) when a few hundred megabytes are written to its disk
+        case ${DEV_WORKFS:-} in
+        tmpfs) wfs='mount -t tmpfs -o -s=${DEV_WORKFS_MB:-400}m tmpfs work || mount -t tmpfs tmpfs work;' ;;
+        mfs)   wfs='mount_mfs -s $((${DEV_WORKFS_MB:-400} * 2048)) swap work;' ;;
+        *)     wfs= ;;
+        esac
+        tar -cf - . | "$launch" ssh "$name" "$gp DEV_WORKFS_MB=${DEV_WORKFS_MB:-400}; rm -rf work && mkdir work && $wfs cd work && tar -xf -"
+        "$launch" ssh "$name" "$gp cd work && $*" </dev/null || st=$?
+        "$launch" ssh "$name" "$gp cd work && tar -cf - ." </dev/null | tar -xf - || true
     else
-        "$launch" ssh "$name" "$*" </dev/null || st=$?
+        "$launch" ssh "$name" "$gp $*" </dev/null || st=$?
     fi
     [ -z "$started" ] || "$launch" stop "$name" >/dev/null
     return $st
