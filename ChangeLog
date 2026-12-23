@@ -1,3 +1,24 @@
+2026-12-22  David Walther
+
+	* dev/launch/launch: overlays (run OVERLAY, overlays, keep, thaw, drop, reset), compact and zero;
+	drives with discard=unmap,detect-zeroes=unmap; table rows for the Linux guests.
+	* dev/dev-images: DEV_FROM bakes a kept overlay into the saved disk; save zero-fills the guest
+	(DEV_NOZERO=1 skips) and converts the booted overlay flat.
+	* dev/linux/build-image, alpine-rootfs.sh, debian-rootfs.sh, packages/alpine-vm.txt,
+	packages/debian-vm.txt: new: Alpine and Debian disk images for every architecture they boot.
+	* README.md, NEWS: overlays, the compaction policy and the Linux images.
+
+2026-12-22  David Walther
+
+	* dev/launch/launch, dev/launch/guests.table, dev/launch/answers.py: new:
+	install and run the BSDs of every byte order and word size under QEMU; the table
+	carries each guest's machine, firmware, console variables and boot answers.
+	`stop` quits QEMU through its monitor.
+	* dev/dev-images, dev/images.conf: new kind emu (run, ssh, stop, save, load) and
+	its seven guests.
+	* dev/installer.py: the macppc console question (zstty0).
+	* README.md, NEWS: say so.
+
 2026-12-20  David Walther
 
 	* images.json, ini/41bsd.ini: new image 41bsd.

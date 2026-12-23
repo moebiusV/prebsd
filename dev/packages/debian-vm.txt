@@ -1,0 +1,15 @@
+# Packages of the Debian disk images (on top of the minimal system and the kernel): enough to build and test filsys and its kernel module.
+build-essential
+autoconf
+automake
+libtool
+pkg-config
+git
+python3
+perl
+rsync
+file
+fuse3
+libfuse3-dev
+e2fsprogs
+sudo

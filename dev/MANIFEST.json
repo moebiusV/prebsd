@@ -75,6 +75,36 @@
       "use": "dev-images run debian-sid-s390x [cmd]",
       "version": "sid"
     },
+    "freebsd-14.5-i386": {
+      "arch": "i386",
+      "base": "launch:freebsd-14.5-i386",
+      "built": "2026-12-22",
+      "file": "dev-freebsd-14.5-i386.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "freebsd",
+      "platform": "qemu-system-i386",
+      "sha256": "ec8fd584b7e6ef8ccafc1e6ceadb566d78cb708bcfc98491e77fb9ba33bdd97e",
+      "size": 1392379392,
+      "smoke": "FreeBSD 14.5-RELEASE i386;1234;",
+      "use": "dev-images run freebsd-14.5-i386 [cmd]",
+      "version": "14.5"
+    },
+    "freebsd-14.5-powerpc": {
+      "arch": "powerpc",
+      "base": "launch:freebsd-14.5-powerpc",
+      "built": "2026-12-22",
+      "file": "dev-freebsd-14.5-powerpc.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "freebsd",
+      "platform": "qemu-system-ppc",
+      "sha256": "a0ab6e22ba762f29e838b024f9998931ff24f0b65e34c437d6e5be822fa5b23c",
+      "size": 257228288,
+      "smoke": "FreeBSD 14.5-RELEASE powerpc;4321;",
+      "use": "dev-images run freebsd-14.5-powerpc [cmd]",
+      "version": "14.5"
+    },
     "freebsd-15.0-amd64": {
       "arch": "amd64",
       "base": "vm/freebsd-15.0-x86-64.qcow2",
@@ -90,6 +120,21 @@
       "size": 1872644096,
       "smoke": "hello -1 -2 8;make: ;gmake: GNU Make 4.4.1;cmake: cmake version 3.31.12;git: git version 2.56.0;python3: Python 3.12.15;clang: clang version 19.1.7;llvm-config: 19.1.7;ld.lld: LLD 19.1.7 (compatible with GNU linkers);ccache: ccache version 3.7.12;",
       "use": "dev-images run freebsd-15.0-amd64 [cmd]",
+      "version": "15.0"
+    },
+    "freebsd-15.0-powerpc64": {
+      "arch": "powerpc64",
+      "base": "launch:freebsd-15.0-powerpc64",
+      "built": "2026-12-22",
+      "file": "dev-freebsd-15.0-powerpc64.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "freebsd",
+      "platform": "qemu-system-ppc64",
+      "sha256": "c6ad62f1178407666ffd7ffe543983f19b44a3e46a349d65bfc23c2707ab25be",
+      "size": 296550400,
+      "smoke": "FreeBSD 15.0-RELEASE powerpc;4321;",
+      "use": "dev-images run freebsd-15.0-powerpc64 [cmd]",
       "version": "15.0"
     },
     "netbsd-11.0-amd64": {
@@ -131,6 +176,36 @@
       "version": "11.0",
       "version_exact": "NetBSD 11.0 GENERIC i386 (kernel #0 Thu Jul 30 15:23:12 UTC 2026)"
     },
+    "netbsd-11.0-macppc": {
+      "arch": "macppc",
+      "base": "launch:netbsd-11.0-macppc",
+      "built": "2026-12-22",
+      "file": "dev-netbsd-11.0-macppc.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "netbsd",
+      "platform": "qemu-system-ppc",
+      "sha256": "32ad9a4ca8cc42f53cd4069724388b57ad57b74aaa3e12e3a9c82582b4339d34",
+      "size": 889865728,
+      "smoke": "NetBSD 11.0 macppc;",
+      "use": "dev-images run netbsd-11.0-macppc [cmd]",
+      "version": "11.0"
+    },
+    "netbsd-11.0-sparc64": {
+      "arch": "sparc64",
+      "base": "launch:netbsd-11.0-sparc64",
+      "built": "2026-12-22",
+      "file": "dev-netbsd-11.0-sparc64.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "netbsd",
+      "platform": "qemu-system-sparc64",
+      "sha256": "781f5c574bebf7981a73d1f6592c32a3f1defefb926327f13d7d769938e81966",
+      "size": 731116544,
+      "smoke": "NetBSD 11.0 sparc64;",
+      "use": "dev-images run netbsd-11.0-sparc64 [cmd]",
+      "version": "11.0"
+    },
     "openbsd-8.0-amd64": {
       "arch": "amd64",
       "base": "vm/openbsd-8.0-x86-64.qcow2",
@@ -167,6 +242,36 @@
       "size": 664928256,
       "smoke": "hello -1 -2 4;make: make: unknown option -- -;gmake: GNU Make 4.4.1;cmake: cmake version 4.3.5;git: git version 2.55.0;python3: Python 3.14.9;clang: OpenBSD clang version 22.1.6;llvm-config: 22.1.6;ld.lld: LLD 22.1.6 (compatible with GNU linkers);ccache: ccache version 4.14;",
       "use": "dev-images run openbsd-8.0-i386 [cmd]",
+      "version": "8.0"
+    },
+    "openbsd-8.0-macppc": {
+      "arch": "macppc",
+      "base": "launch:openbsd-8.0-macppc",
+      "built": "2026-12-22",
+      "file": "dev-openbsd-8.0-macppc.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "openbsd",
+      "platform": "qemu-system-ppc",
+      "sha256": "c058118a40ae4c2f62ef789576512b5ce48d2b5599b04cabbd2942ba9e2db8f4",
+      "size": 879034368,
+      "smoke": "OpenBSD 8.0 macppc;4321;",
+      "use": "dev-images run openbsd-8.0-macppc [cmd]",
+      "version": "8.0"
+    },
+    "openbsd-8.0-sparc64": {
+      "arch": "sparc64",
+      "base": "launch:openbsd-8.0-sparc64",
+      "built": "2026-12-22",
+      "file": "dev-openbsd-8.0-sparc64.qcow2",
+      "kind": "emu",
+      "login": "root/runner",
+      "os": "openbsd",
+      "platform": "qemu-system-sparc64",
+      "sha256": "49fc8df6a84093d52f160082092dbd2abca2775b5de91b99d435bc9161fadb79",
+      "size": 567476224,
+      "smoke": "OpenBSD 8.0 sparc64;4321;",
+      "use": "dev-images run openbsd-8.0-sparc64 [cmd]",
       "version": "8.0"
     }
   }

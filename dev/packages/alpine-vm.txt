@@ -1,0 +1,20 @@
+# Packages of the Alpine disk images (on top of alpine-base and the kernel): enough to build and test filsys and its kernel module.
+openssh
+build-base
+autoconf
+automake
+libtool
+pkgconf
+git
+python3
+perl
+bash
+rsync
+tar
+file
+fuse3
+fuse3-dev
+e2fsprogs
+util-linux
+doas
+sudo

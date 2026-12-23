@@ -2,6 +2,21 @@ prebsd NEWS
 ==========
 
 unreleased
+  * dev-images: a new kind, emu, for guests run under QEMU's software emulation by
+    dev/launch/launch: FreeBSD 14.5 i386 and powerpc, FreeBSD 15.0 powerpc64, NetBSD
+    11.0 macppc and sparc64, OpenBSD 8.0 sparc64 and macppc: every byte order and
+    word size of the three BSDs.  launch has run, wait, ssh and stop; stop quits QEMU
+    through its monitor so the disk is written out.
+  * launch: overlays persist (run NAME [OVERLAY]); keep freezes one read-only to build on (--from),
+    thaw undoes that, drop and reset delete.  Policy: every frozen disk is compacted (free space
+    zero-filled in the guest, the disk rewritten with qemu-img convert -c); drives use
+    discard=unmap,detect-zeroes=unmap.  DEV_FROM=KEPT dev-images save NAME bakes a kept overlay
+    (the dev packages) into the saved flat disk.
+  * dev/linux/build-image: Alpine 3.25 (x86_64, x86, aarch64, armv7, ppc64le, s390x, riscv64,
+    loongarch64) and Debian 13 (amd64, armhf, s390x) disks for QEMU, built in a container of the
+    guest's own architecture through qemu-user binfmt and packed with mke2fs -d; kernel and initrd
+    stay beside the disk.  Debian 13 has no i386 kernel and no 32-bit big-endian port: armhf is its
+    32-bit cell.  FreeBSD publishes no ports packages for powerpc, so those guests keep the base tools.
   * 41bsd: 4.1BSD installed from its 1981 tape, root and /usr, with copies
     in dist/.
   * 3b2-svr205, 3b2-svr30, 3b2-svr31, 3b2-svr32: the AT&T 3B2 System V

@@ -1,6 +1,7 @@
 #!/bin/sh
 # dev-images COMMAND [NAME] [ARGS]: reusable development environments (see README.md).
 #   list | build NAME | save NAME | load NAME | verify | run NAME [CMD...] | ssh NAME [CMD...] | stop NAME
+# kinds: container, vm (KVM, built here), base (ready-made KVM guests), emu (other machines, QEMU software emulation, run by launch/launch)
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
@@ -301,6 +302,67 @@ b_ssh() {
 }
 b_stop() { basesetup; basehalt; echo "$name: stopped"; }
 
+# ---- emu images: the guests of launch/guests.table (big-endian machines, 32-bit powerpc and i386 FreeBSD 14.5) under QEMU's software
+# emulation.  launch installs them (hours, not minutes); `save` boots the installed disk, checks it answers on ssh, and stores a
+# standalone compressed copy as mirror/dev/dev-NAME.qcow2 with its sum, as for the other VMs; `load` puts that copy back where launch
+# looks.  Every run uses a fresh overlay; nothing written in the guest outlives it.  Root logs in with the password runner.
+emusetup() { ldir=$root/mirror/dev/launch/$name; launch=$here/launch/launch; }
+e_load() {
+    emusetup; [ -f "$(file)" ] || die "$(file) is missing"
+    ( cd "$out" && grep "  dev-$name\." SHA256SUMS | sha256sum -c - )
+    mkdir -p "$ldir"; [ -f "$ldir/base.qcow2" ] || cp "$(file)" "$ldir/base.qcow2"
+}
+e_build() { die "$name is installed by launch install $name (see dev/launch/guests.table), then dev-images save $name"; }
+# every dev-images boot starts from the base disk, as the other kinds do; DEV_KEEP=1 keeps the guest's "work" overlay (see launch overlays/keep)
+e_up() { [ -n "${DEV_KEEP:-}" ] || "$launch" reset "$name" >/dev/null; "$launch" run "$name" ${DEV_FROM:+work --from "$DEV_FROM"} >/dev/null && "$launch" wait "$name"; }
+# DEV_FROM=KEPT: boot (e_up) and save (e_save) the kept overlay KEPT of this guest instead of the bare base disk: that is how an overlay that is
+# worth having (the dev packages installed, say) is baked into the saved disk; the saved file is flat, with no backing file
+e_save() {
+    emusetup; [ -f "$ldir/base.qcow2" ] || die "$name is not installed: $launch install $name"
+    e_up || { "$launch" stop "$name" >/dev/null 2>&1; die "$name does not boot to ssh"; }
+    smoke=$("$launch" ssh "$name" 'uname -srm; sysctl -n hw.byteorder 2>/dev/null' </dev/null | tr -d '\r') || { "$launch" stop "$name" >/dev/null; die "smoke test failed"; }
+    # zero the free space so that convert drops the blocks the guest freed (package downloads, deleted files): without this
+    # the saved disk carries all of their old bytes.  DEV_NOZERO=1 skips it (it writes the whole free space once, slowly under emulation).
+    if [ -z "${DEV_NOZERO:-}" ]; then
+        "$launch" zero "$name"
+    fi
+    "$launch" stop "$name" >/dev/null
+    echo "$smoke"
+    # the booted overlay (on the base, or on the kept disk) is what is saved: convert follows its backing chain and writes one flat file
+    src=/vm/overlays/work.qcow2
+    mkdir -p "$out"
+    docker run --rm -v "$ldir:/vm:ro" -v "$out:/out" alpine:edge sh -c \
+        "apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c $src /out/dev-$name.qcow2.part" || die "cannot convert the disk"
+    mv "$(file).part" "$(file)"
+    sums
+    mf set "$name" os="$family" version="$version" arch="$arch" kind=emu base="$base" platform="$platform" \
+        file="dev-$name.qcow2" size="$(wc -c < "$(file)")" sha256="$(sha "$(file)")" built="$(date -u +%Y-%m-%d)" login="root/runner" \
+        smoke="$(echo "$smoke" | tr '\n' ';')" use="dev-images run $name [cmd]"
+}
+e_run() {
+    emusetup; [ -f "$ldir/base.qcow2" ] || e_load
+    started=
+    if ! docker ps --format '{{.Names}}' | grep -qx "dev-$name"; then e_up || { "$launch" stop "$name" >/dev/null 2>&1; die "$name does not boot to ssh"; }; started=1; fi
+    [ $# -gt 0 ] || set -- uname -a
+    st=0
+    if [ -n "${DEV_SYNC:-}" ]; then
+        tar -cf - . | "$launch" ssh "$name" 'rm -rf work && mkdir work && cd work && tar -xf -'
+        "$launch" ssh "$name" "cd work && $*" </dev/null || st=$?
+        "$launch" ssh "$name" 'cd work && tar -cf - .' </dev/null | tar -xf - || true
+    else
+        "$launch" ssh "$name" "$*" </dev/null || st=$?
+    fi
+    [ -z "$started" ] || "$launch" stop "$name" >/dev/null
+    return $st
+}
+e_ssh() {
+    emusetup; [ -f "$ldir/base.qcow2" ] || e_load
+    docker ps --format '{{.Names}}' | grep -qx "dev-$name" || e_up
+    [ $# -gt 0 ] || { echo "root on $name; dev-images stop $name ends it"; set -- sh; }
+    "$launch" ssh "$name" "$*"
+}
+e_stop() { emusetup; "$launch" stop "$name" >/dev/null; echo "$name: stopped"; }
+
 cmd=${1:-}; [ $# -gt 0 ] && shift
 case $cmd in
 list)
@@ -321,6 +383,7 @@ build|save|load|run|ssh|stop)
     container) case $cmd in ssh|stop) die "$name is a container: use run";; esac; c_${cmd} "$@" ;;
     vm) v_${cmd} "$@" ;;
     base) case $cmd in run|ssh|stop) b_${cmd} "$@" ;; *) die "$name is a ready-made image: run, ssh or stop";; esac ;;
+    emu) e_${cmd} "$@" ;;
     esac ;;
 *) die "usage: dev-images list|build|save|load|verify|run|ssh|stop [NAME] [ARGS]" ;;
 esac

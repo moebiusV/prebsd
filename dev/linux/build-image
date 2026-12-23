@@ -1,0 +1,55 @@
+#!/bin/sh
+# build-image FAMILY ARCH: build a bootable Linux disk for QEMU (Alpine or Debian, any architecture they have).
+#   build-image alpine x86_64|x86|aarch64|armv7|armhf|ppc64le|s390x|riscv64|loongarch64
+#   build-image debian amd64|armhf|s390x
+# The system is installed into a directory inside a container of the guest's own architecture (the host runs it through qemu-user
+# binfmt handlers), packed into an ext4 image with mke2fs -d (no mount, no loop device) and converted to qcow2.  The kernel and the
+# initramfs are kept beside the disk: launch boots them with QEMU's -kernel/-initrd, so no boot loader is needed.
+# Result, in mirror/dev/launch/NAME/: base.qcow2, vmlinuz, initrd.img.  Root logs in with the password runner.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+fam=${1:?usage: build-image alpine|debian ARCH}; arch=${2:?usage: build-image FAMILY ARCH}
+alpine_ver=${ALPINE_VER:-3.25}; debian_rel=${DEBIAN_REL:-trixie}; debian_ver=13
+die() { echo "build-image: $*" >&2; exit 1; }
+case $fam:$arch in
+alpine:x86_64)     plat=linux/amd64;   flavor=virt; con=ttyS0 ;;
+alpine:x86)        plat=linux/386;     flavor=virt; con=ttyS0 ;;
+alpine:aarch64)    plat=linux/arm64;   flavor=virt; con=ttyAMA0 ;;
+alpine:armv7)      plat=linux/arm/v7;  flavor=virt; con=ttyAMA0 ;;
+alpine:armhf)      plat=linux/arm/v6;  flavor=virt; con=ttyAMA0 ;;   # armhf has only a Raspberry Pi kernel: its userland runs on armv7's virt kernel
+alpine:ppc64le)    plat=linux/ppc64le; flavor=virt; con=hvc0 ;;
+alpine:s390x)      plat=linux/s390x;   flavor=lts;  con=ttyS0 ;;
+alpine:riscv64)    plat=linux/riscv64; flavor=lts;  con=ttyS0 ;;
+alpine:loongarch64) plat=linux/loong64; flavor=lts; con=ttyS0 ;;
+debian:amd64)      plat=linux/amd64;   kimg=linux-image-amd64; con=ttyS0 ;;
+debian:armhf)      plat=linux/arm/v7;  kimg=linux-image-armmp; con=ttyAMA0 ;;   # trixie has no i386 kernel: its 32-bit little-endian cell is armhf
+debian:s390x)      plat=linux/s390x;   kimg=linux-image-s390x; con=ttyS0 ;;
+*) die "no such image: $fam $arch" ;;
+esac
+if [ $fam = alpine ]; then name=alpine-$alpine_ver-$arch; else name=debian-$debian_ver-$arch; fi
+dir=$root/mirror/dev/launch/$name; mkdir -p "$dir"
+work=$root/mirror/dev/work/linux-$name; rm -rf "$work"; mkdir -p "$work"
+echo "== $name ($plat), console $con"
+if [ $fam = alpine ]; then
+    # the minirootfs of the release is the container: it has the right architecture whether or not docker hub has the image
+    dl=https://dl-cdn.alpinelinux.org/alpine/v$alpine_ver/releases/$arch
+    f=$(curl -fsSL "$dl/" | grep -o "alpine-minirootfs-[0-9.]*-$arch.tar.gz" | head -1)
+    [ -n "$f" ] || die "no minirootfs at $dl"
+    mkdir -p "$root/mirror/dev/inputs"
+    [ -f "$root/mirror/dev/inputs/$f" ] || curl -fsSL -o "$root/mirror/dev/inputs/$f" "$dl/$f"
+    img=alpine-mini:$alpine_ver-$arch
+    docker image inspect "$img" >/dev/null 2>&1 || docker import --platform $plat "$root/mirror/dev/inputs/$f" "$img" >/dev/null
+    karch=$arch; kflavor=$flavor
+    [ $arch != armhf ] || { kflavor=virt; }
+    docker run --rm --platform $plat -v "$work:/out" -v "$here:/guest:ro" -v "$root/dev/packages:/packages:ro" \
+        -e ARCH=$arch -e CON=$con -e FLAVOR=$flavor -e NAME=$name "$img" sh /guest/alpine-rootfs.sh
+else
+    docker run --rm --platform $plat -v "$work:/out" -v "$here:/guest:ro" -v "$root/dev/packages:/packages:ro" \
+        -e ARCH=$arch -e CON=$con -e KIMG=$kimg -e REL=$debian_rel -e NAME=$name debian:$debian_rel sh /guest/debian-rootfs.sh
+fi
+[ -f "$work/root.raw" ] && [ -f "$work/vmlinuz" ] && [ -f "$work/initrd.img" ] || die "the container left no image (see above)"
+docker run --rm -v "$work:/w" alpine:edge sh -c 'apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c /w/root.raw /w/base.qcow2 && rm /w/root.raw'
+mv "$work/vmlinuz" "$work/initrd.img" "$dir/"; mv "$work/base.qcow2" "$dir/base.qcow2.new"; mv "$dir/base.qcow2.new" "$dir/base.qcow2"
+rmdir "$work" 2>/dev/null || true
+echo "built $dir: $(ls -l "$dir/base.qcow2" | awk '{print $5}') bytes; kernel $(file -b "$dir/vmlinuz" | cut -c1-60)"

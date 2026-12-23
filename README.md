@@ -224,6 +224,13 @@ software on (and macOS).  It needs only Docker and, for the virtual machines, `/
 | `macos-14.8`         | macOS Sonoma 14.8    | base      | installed by hand |
 | `macos-15.8`         | macOS Sequoia 15.8   | base      | upgraded from 14.8 |
 | `macos-26.7`         | macOS Tahoe 26.7     | base      | upgraded from 15.8 |
+| `freebsd-14.5-i386`  | FreeBSD 14.5, i386   | emu       | `dev/launch/launch install` |
+| `freebsd-14.5-powerpc` | FreeBSD 14.5, 32-bit PowerPC (big-endian) | emu | `launch install` |
+| `freebsd-15.0-powerpc64` | FreeBSD 15.0, 64-bit PowerPC (big-endian) | emu | `launch install` |
+| `netbsd-11.0-macppc` | NetBSD 11.0, macppc (32-bit big-endian) | emu | `launch install` |
+| `netbsd-11.0-sparc64` | NetBSD 11.0, sparc64 (64-bit big-endian) | emu | `launch install` |
+| `openbsd-8.0-sparc64` | OpenBSD 8.0, sparc64 (64-bit big-endian) | emu | `launch install` |
+| `openbsd-8.0-macppc` | OpenBSD 8.0, macppc (32-bit big-endian) | emu | `launch install` |
 
 **Containers and built VMs** are made once, then run:
 
@@ -258,6 +265,43 @@ dev/dev-images run NAME uname -a
 | `ghostbsd-26.2`      | ghostbsd-builder v2.0.9 |
 | `hardenedbsd-15`     | hardenedbsd-builder v2.0.1 |
 | `midnightbsd-4.1.0`  | midnightbsd-builder v2.1.0 |
+
+**Emulated machines** (`emu`) are the BSDs on hardware this machine is not: the
+big-endian 32- and 64-bit PowerPC and SPARC machines, and FreeBSD 14.5 on i386
+(the last FreeBSD with 32-bit x86 and PowerPC).  They exist to test whether
+each system's own `newfs` and `fsck_ffs` make and accept a different filesystem
+on a little- and a big-endian machine, on 32 and 64 bits.  There is no KVM for
+them: QEMU emulates the processor in software, so an install takes an hour or
+more and a boot minutes.  `dev/launch/launch` installs and runs them from the
+table `dev/launch/guests.table` (`launch list`, `launch matrix`); each guest
+has the QEMU machine, memory limit, network card, firmware and console
+settings that made it boot, and the answers the guest's kernel asks for at
+boot (NetBSD macppc asks for its root device).  A guest is installed once,
+
+```
+dev/launch/launch fetch NAME       # the installer image, into mirror/dev/iso
+dev/launch/launch install NAME     # blank disk, console on a socket; the install is driven by dev/installer.py or by hand
+dev/dev-images save NAME           # boots the installed disk, checks ssh, keeps a compressed copy in mirror/dev/
+```
+
+and used like the other VMs: `dev/dev-images run NAME CMD` (`DEV_SYNC=1` copies
+the working directory in and back), `ssh`, `stop`, and `load` to put a saved
+copy back where `launch` finds it.  Root logs in with the password `runner`;
+every boot is a fresh overlay.  The firmware images patched for OpenBSD
+(OpenBIOS for sparc64 and macppc) are in `mirror/dev/firmware/`, with where
+they came from in `SOURCE`.  The saved disks are several gigabytes, so they
+live in `mirror/dev/`, not in `dist/`.
+
+**Overlays and frozen disks.** A base disk and a kept disk are never written to by a guest: a run writes into its overlay
+(`launch run NAME [OVERLAY]`, "work" by default; it persists, `launch reset NAME` starts it over).  An overlay worth having is
+frozen with `launch keep NAME OVERLAY`, which makes it a read-only disk to build on (`launch run NAME NEW --from KEPT`), and
+the ones that belong in the image itself (networking, the dev packages) are baked into the saved disk with
+`DEV_FROM=KEPT dev-images save NAME`.  **Policy: every frozen disk is compacted**: the free space of the guest is filled
+with zeros (`launch zero`), the guest stopped, and the disk rewritten with `qemu-img convert -c`, so only data that matters is
+stored (kept overlays keep just their clusters that differ from the disk below).  `keep` and `save` do this by themselves;
+a disk frozen earlier is made an overlay again with `launch thaw` and kept again.  The drives use `discard=unmap,detect-zeroes=unmap`,
+so the zero-fill does not grow the overlay.  FreeBSD publishes no ports packages for powerpc, so FreeBSD 14.5 powerpc and 15.0
+powerpc64 keep only the tools of the base system.
 
 **macOS** (`macos-14.8`) is used the same way, `dev/dev-images ssh macos-14.8`
 for a root shell with no window, but it cannot be downloaded ready made and

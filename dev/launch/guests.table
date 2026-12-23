@@ -1,0 +1,54 @@
+# guests.table: the BSD guests that exercise newfs and fsck_ffs on each byte order and word size.
+# Read by ./launch.  Fields, separated by "|":
+#   name | family | version | arch | bits | order | qemu | machine | cpu | mem | disk | nic | media | source | extra | answers | note note
+# qemu     the QEMU system emulator (an Alpine package of the same name is installed in the container)
+# machine  -machine argument; cpu  -cpu argument or empty
+# mem      -m argument; the machine's own limit may be lower than the 6G test guests get elsewhere
+# disk     ide or virtio;  nic  a QEMU network device model, or "default" for the machine's own
+# media    the installer image, a file in mirror/dev/iso (see "source" for where it comes from)
+# source   where the media is published: a directory (the file is media in it) or the whole URL of the file; "-" for guests prebsd already has (use dev-images)
+# extra    more QEMU arguments for `launch run` (firmware, console variables), or -
+# answers  what `launch run` types on the serial console as the guest asks: REGEX=>TEXT pairs separated by ;; (TEXT may be
+#          empty: just Enter), typed slowly because the emulated serial port of the big-endian machines drops fast input, or -
+# Status: every row that `launch list` shows as installed was installed and booted; the others have a launcher only.
+# Names and machines were checked against `qemu-system-X -machine help` / `-cpu help` (launch check).
+#
+# -- little-endian, already in prebsd (run with dev-images, not here) ------------------------------
+freebsd-15.0-amd64|freebsd|15.0|amd64|64|le|-|-|-|-|-|-|-|-|-|-|dev-images
+openbsd-8.0-amd64|openbsd|8.0|amd64|64|le|-|-|-|-|-|-|-|-|-|-|dev-images
+netbsd-11.0-amd64|netbsd|11.0|amd64|64|le|-|-|-|-|-|-|-|-|-|-|dev-images
+openbsd-8.0-i386|openbsd|8.0|i386|32|le|-|-|-|-|-|-|-|-|-|-|dev-images
+netbsd-11.0-i386|netbsd|11.0|i386|32|le|-|-|-|-|-|-|-|-|-|-|dev-images
+#
+# The aim is one guest in each cell of FreeBSD/NetBSD/OpenBSD x 32/64 bits x little/big endian (launch matrix): the
+# first row of a cell in this table is its guest.  Rows marked "extra" are additional.
+#
+# -- little-endian, to add ----------------------------------------------------------------------------
+# FreeBSD 15.0 retired i386, armv6 and 32-bit powerpc (its release notes): 14.5 is the last release with them.
+freebsd-14.5-i386|freebsd|14.5|i386|32|le|qemu-system-i386|pc|-|2G|virtio|virtio-net-pci|FreeBSD-14.5-RELEASE-i386-disc1.iso|https://download.freebsd.org/releases/i386/i386/ISO-IMAGES/14.5/|-|-|32-bit LE; FreeBSD retired i386 in 15.0, 14.5 is the last release for it
+freebsd-15.0-powerpc64le|freebsd|15.0|powerpc64le|64|le|qemu-system-ppc64|pseries|power9|4G|virtio|virtio-net-pci|FreeBSD-15.0-RELEASE-powerpc-powerpc64le-disc1.iso|https://download.freebsd.org/releases/powerpc/powerpc64le/ISO-IMAGES/15.0/|-|-|extra: 64-bit LE that is not x86: checks the 64-bit paths against a second CPU family
+#
+# -- big-endian, 64-bit -------------------------------------------------------------------------------
+freebsd-15.0-powerpc64|freebsd|15.0|powerpc64|64|be|qemu-system-ppc64|pseries|power9|4G|virtio|virtio-net-pci|FreeBSD-15.0-RELEASE-powerpc-powerpc64-disc1.iso|https://download.freebsd.org/releases/powerpc/powerpc64/ISO-IMAGES/15.0/|-|-|pseries is the machine FreeBSD documents for QEMU; TCG only
+netbsd-11.0-sparc64|netbsd|11.0|sparc64|64|be|qemu-system-sparc64|sun4u|-|2G|ide|ne2k_pci,romfile=|NetBSD-11.0-sparc64.iso|https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/iso/|-|-|OpenBIOS; the console is the serial line once the kernel boots
+openbsd-8.0-sparc64|openbsd|8.0|sparc64|64|be|qemu-system-sparc64|sun4u|-|2G|ide|ne2k_pci,romfile=|install80-sparc64.iso|https://cdn.openbsd.org/pub/OpenBSD/8.0/sparc64/install80.iso|-bios /mirror/dev/firmware/openbios-sparc64-obsd-daa1b25.elf|-|OpenBSD's sparc64 is the only big-endian 64-bit port QEMU can run (octeon, its MIPS port, is not emulated)
+#
+# -- big-endian, 32-bit -------------------------------------------------------------------------------
+freebsd-14.5-powerpc|freebsd|14.5|powerpc|32|be|qemu-system-ppc|mac99,via=pmu|g4|1G|virtio|default|FreeBSD-14.5-RELEASE-powerpc-disc1.iso|https://download.freebsd.org/releases/powerpc/powerpc/ISO-IMAGES/14.5/|-|-|FreeBSD retired 32-bit PowerPC in 15.0, 14.5 is the last release for it; the Mac needs its G4 CPU
+netbsd-11.0-macppc|netbsd|11.0|macppc|32|be|qemu-system-ppc|mac99,via=pmu,graphics=off,usb=off|-|256M|ide|rtl8139|NetBSD-11.0-macppc.iso|https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/iso/|-vga none -prom-env input-device=ttya -prom-env output-device=ttya -prom-env qemu_boot_hack=y|root device:=>wd0a;;dump device=>;;file system \(default=>;;init path=>|console is the framebuffer: LAUNCH_VNC=1
+openbsd-8.0-macppc|openbsd|8.0|macppc|32|be|qemu-system-ppc|mac99,via=pmu,graphics=off,usb=off|-|1G|ide|rtl8139|install80-macppc.iso|https://cdn.openbsd.org/pub/OpenBSD/8.0/macppc/install80.iso|-vga none -bios /mirror/dev/firmware/openbios-ppc-obsd-ba2f9b9.elf -prom-env input-device=ttya -prom-env output-device=ttya|0 > =>boot hd:,ofwboot /bsd|console is the framebuffer: LAUNCH_VNC=1
+netbsd-11.0-sparc|netbsd|11.0|sparc|32|be|qemu-system-sparc|SS-5|-|256M|ide|default|NetBSD-11.0-sparc.iso|https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/iso/|-|-|extra: only if 11.0 still has the sparc port; SS-5 takes 256 MB at most
+netbsd-11.0-evbmips-be|netbsd|11.0|evbmips|32|be|qemu-system-mips|malta|-|256M|ide|pcnet|NetBSD-11.0-evbmips-malta.img|https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.0/evbmips/|-|-|extra: big-endian MIPS; qemu-system-mips is the big-endian one
+#
+# -- Linux (Alpine and Debian disks built by dev/linux/build-image; the kernel boots from vmlinuz and initrd.img beside the disk) ---
+alpine-3.25-x86_64|alpine|3.25|x86_64|64|le|qemu-system-x86_64|pc|max|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Alpine
+alpine-3.25-x86|alpine|3.25|x86|32|le|qemu-system-i386|pc|max|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Alpine
+alpine-3.25-aarch64|alpine|3.25|aarch64|64|le|qemu-system-aarch64|virt|max|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyAMA0"|-|Linux, Alpine
+alpine-3.25-armv7|alpine|3.25|armv7|32|le|qemu-system-arm|virt|max|1G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyAMA0"|-|Linux, Alpine
+alpine-3.25-ppc64le|alpine|3.25|ppc64le|64|le|qemu-system-ppc64|pseries|power9|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=hvc0"|-|Linux, Alpine
+alpine-3.25-s390x|alpine|3.25|s390x|64|be|qemu-system-s390x|s390-ccw-virtio|max|2G|virtio|virtio-net-ccw|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Alpine
+alpine-3.25-riscv64|alpine|3.25|riscv64|64|le|qemu-system-riscv64|virt|rv64|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Alpine
+alpine-3.25-loongarch64|alpine|3.25|loongarch64|64|le|qemu-system-loongarch64|virt|max|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Alpine
+debian-13-amd64|debian|13|amd64|64|le|qemu-system-x86_64|pc|max|2G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Debian 13 (trixie); there is no Debian 13 for 32-bit big-endian (powerpc was dropped from the archive; the debian-ports sid powerpc was tried and left out)
+debian-13-armhf|debian|13|armhf|32|le|qemu-system-arm|virt|max|1G|virtio|virtio-net-pci|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyAMA0"|-|Linux, Debian 13 (trixie); there is no Debian 13 for 32-bit big-endian (powerpc was dropped from the archive; the debian-ports sid powerpc was tried and left out)
+debian-13-s390x|debian|13|s390x|64|be|qemu-system-s390x|s390-ccw-virtio|max|2G|virtio|virtio-net-ccw|-|-|-kernel /vm/vmlinuz -initrd /vm/initrd.img -append "root=/dev/vda rw console=ttyS0"|-|Linux, Debian 13 (trixie); there is no Debian 13 for 32-bit big-endian (powerpc was dropped from the archive; the debian-ports sid powerpc was tried and left out)

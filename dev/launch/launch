@@ -1,0 +1,266 @@
+#!/bin/sh
+# launch: boot the BSD guests of guests.table (every byte order and word size) under QEMU in a container.
+#
+#   launch matrix                the 3 x 4 grid: each BSD on 32/64 bits, little/big endian
+#   launch list                  the guests, their order and word size, and what each lacks
+#   launch check [NAME]          ask the QEMU in a container whether it knows the machine, CPU and NIC (needs docker)
+#   launch fetch NAME            fetch the installer image into mirror/dev/iso (one file, checked for size)
+#   launch install NAME          boot the installer image with a blank disk, console on a socket
+#   launch run NAME [OVERLAY] [--from KEPT]
+#                                boot the installed disk on an overlay (default "work"; made on first use, reused after, so what
+#                                the guest was given survives stop); --from starts a new overlay on a kept one; ssh on the guest's port
+#   launch overlays NAME         the overlays of a guest: running ones (overlays/) and kept ones (kept/, read-only), size, backing file
+#   launch keep NAME OVERLAY [AS]  freeze an overlay as a kept, read-only disk worth building on (the guest must be stopped); it is
+#                                compacted first (launch compact) so every frozen disk is as small as it can be; KEEP_NOCOMPACT=1 skips that
+#   launch compact NAME OVERLAY  boot the guest on the overlay, zero its free space (launch zero), stop it, and rewrite the overlay holding
+#                                only the clusters that differ from its backing disk and are not zero, compressed
+#   launch zero NAME             in the running guest: fill the free space of every disk-backed filesystem with zeros and remove the files (blocks the guest freed
+#                                then cost nothing once the disk is compacted or converted)
+#   launch thaw NAME KEPT        make a kept disk an overlay again, to compact or build on (refused while another disk is built on it)
+#   launch drop NAME OVERLAY     delete an overlay or a kept disk (refused while another overlay is built on it)
+#   launch reset NAME            delete the overlay "work" so the next run starts from the base disk again
+#   base.qcow2 and kept disks are never written to by a guest: every run writes into its overlay only.
+#   launch console NAME          attach to the serial console of the running guest (leave with ctrl-])
+#   launch stop NAME             stop the guest (QEMU quits through its monitor, so its disk is written out) and remove the container
+#   launch wait NAME             wait until the running guest answers on ssh (up to 40 minutes)
+#   launch ssh NAME [CMD...]     run CMD (or a shell) in the running guest as root (password runner); stdin passes through
+#   launch -n ...                print the commands instead of running them
+#
+# The same rules as dev-images: one dev container at a time, memory and CPU limits, QEMU from Alpine's packages
+# in an alpine:edge container, state under mirror/dev/launch/NAME (never in the tree).  Software emulation (TCG):
+# these are not x86, so there is no KVM; a big-endian install takes hours, not minutes.
+# Each guest in the table was installed and booted this way; what it needed (firmware, console variables, a smaller memory) is in its row.
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+table=$here/guests.table
+dry=0
+[ "$1" = -n ] && { dry=1; shift; }
+cmd=${1:-list}; name=$2
+
+die() { echo "launch: $*" >&2; exit 1; }
+do_() { if [ $dry = 1 ]; then echo "+ $*"; else "$@"; fi; }
+
+# row NAME: set the fields of the guest
+row() {
+    line=$(grep -v '^#' "$table" | grep "^$1|") || die "no guest $1 in the table (launch list)"
+    IFS='|' read -r g_name g_family g_ver g_arch g_bits g_order g_qemu g_machine g_cpu g_mem g_disk g_nic g_media g_source g_extra g_answers g_note <<EOF
+$line
+EOF
+    [ "$g_qemu" != - ] || die "$1 is already a prebsd guest: use dev-images run $1"
+    dir=$root/mirror/dev/launch/$g_name
+    ctr=dev-$g_name
+    # a port for ssh that does not collide: 2300 plus the table line number
+    port=$((2300 + $(grep -v '^#' "$table" | grep -n "^$1|" | cut -d: -f1)))
+}
+
+pkg() { echo "$g_qemu"; }
+
+start_container() {
+    other=$(docker ps --format '{{.Names}}' | grep '^dev-' | grep -vx "$ctr" || true)
+    [ -z "$other" ] || [ $dry = 1 ] || die "another dev container is running ($other): one at a time"
+    do_ docker rm -f "$ctr" >/dev/null 2>&1 || true
+    do_ mkdir -p "$dir"
+    do_ docker run -d --init --name "$ctr" --memory 9g -v "$dir:/vm" -v "$root/mirror:/mirror:ro" alpine:edge sleep infinity
+    do_ docker exec "$ctr" sh -c "apk add --no-cache $(pkg) qemu-img socat openssh-client sshpass python3 >/dev/null 2>&1" ||
+        die "cannot install $(pkg) in the container"
+}
+
+# qemu_line: the QEMU command for the guest (the drive and CD are added by the caller)
+qemu_line() {
+    q="$g_qemu -accel tcg -machine $g_machine"
+    [ "$g_cpu" = - ] || q="$q -cpu $g_cpu"
+    q="$q -m $g_mem -smp 1 -display none"
+    q="$q -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser"
+    q="$q -monitor unix:/vm/mon.sock,server=on,wait=off"
+    case $g_machine in pseries|sun4u) q="$q -vga none" ;; esac   # SLOF then uses the serial vty as the console
+    [ "$g_extra" = - ] || q="$q $g_extra"
+    [ -z "$LAUNCH_EXTRA" ] || q="$q $LAUNCH_EXTRA"
+    [ -z "$LAUNCH_VNC" ] || q="$q -vnc 127.0.0.1:${LAUNCH_VNC}"
+    case $g_nic in
+    default) q="$q -nic user,hostfwd=tcp::$port-:22" ;;
+    *)       q="$q -netdev user,id=n0,hostfwd=tcp::$port-:22 -device $g_nic,netdev=n0" ;;
+    esac
+    echo "$q"
+}
+
+# discard=unmap and detect-zeroes=unmap: blocks the guest frees (TRIM) or fills with zeros become unallocated clusters of the qcow2,
+# so zeroing free space before dev-images save does not grow the overlay
+drive() {   # drive FILE
+    case $g_disk in
+    virtio) echo "-drive file=$1,format=qcow2,if=virtio,discard=unmap,detect-zeroes=unmap" ;;
+    ide)    echo "-drive file=$1,format=qcow2,if=ide,discard=unmap,detect-zeroes=unmap" ;;
+    esac
+}
+
+case $cmd in
+list)
+    printf '%-26s %-9s %-4s %-6s %s\n' NAME ARCH BITS ORDER STATE
+    grep -v '^#' "$table" | while IFS='|' read -r n f v a b o qm m c mem d nic media src extra answers note; do
+        [ -n "$n" ] || continue
+        if [ "$qm" = - ]; then st="in prebsd (dev-images)"
+        elif [ -f "$root/mirror/dev/launch/$n/base.qcow2" ]; then st="installed"
+        elif [ -f "$root/mirror/dev/iso/$media" ]; then st="installer fetched"
+        else st="no installer image yet"; fi
+        printf '%-26s %-9s %-4s %-6s %s\n' "$n" "$a" "$b" "$o" "$st"
+    done ;;
+matrix)
+    # the question the guests answer: does each system's own newfs and fsck_ffs make and accept a different
+    # filesystem on a little- and a big-endian machine, on 32 and 64 bits?  One guest to a cell.
+    printf '%-9s %-26s %-26s %-26s %-26s\n' "" "32-bit LE" "64-bit LE" "32-bit BE" "64-bit BE"
+    for fam in freebsd netbsd openbsd; do
+        printf '%-9s' "$fam"
+        for cell in 32:le 64:le 32:be 64:be; do
+            g=$(grep -v '^#' "$table" | awk -F'|' -v f=$fam -v b=${cell%:*} -v o=${cell#*:} \
+                '$2 == f && $5 == b && $6 == o { print $1; exit }')
+            printf ' %-26s' "${g:--}"
+        done
+        echo
+    done ;;
+check)
+    # does the container's QEMU know the machine, the CPU and the NIC the table names?
+    names=${name:-$(grep -v '^#' "$table" | awk -F'|' '$7 != "-" && $1 != "" { print $1 }')}
+    for n in $names; do
+        row "$n"
+        r=$(docker run --rm alpine:edge sh -c "apk add --no-cache $(pkg) >/dev/null 2>&1 || { echo NOPKG; exit; }
+            $g_qemu -machine help | grep -q \"^$g_machine \" || echo NOMACHINE
+            [ $g_cpu = - ] || $g_qemu -machine $g_machine -cpu help | grep -qi \"[ \\\"]$g_cpu\" || echo NOCPU
+            case $g_nic in default) ;; *) $g_qemu -machine $g_machine -device help 2>&1 | grep -q \"name \\\"$g_nic\\\"\" || echo NONIC;; esac")
+        printf '%-26s %s\n' "$n" "${r:-ok}"
+    done ;;
+fetch)
+    row "$name"
+    [ -f "$root/mirror/dev/iso/$g_media" ] && { echo "$g_media is already in mirror/dev/iso"; exit 0; }
+    case $g_source in */) url=$g_source$g_media ;; *) url=$g_source ;; esac
+    echo "$g_media comes from $url"
+    do_ curl -fL --retry 3 -o "$root/mirror/dev/iso/$g_media.part" "$url" &&
+        do_ mv "$root/mirror/dev/iso/$g_media.part" "$root/mirror/dev/iso/$g_media" ;;
+install)
+    row "$name"
+    [ -f "$root/mirror/dev/iso/$g_media" ] || [ $dry = 1 ] || die "no installer image mirror/dev/iso/$g_media: launch fetch $name"
+    start_container
+    do_ docker exec "$ctr" qemu-img create -q -f qcow2 /vm/base.qcow2 12G
+    q="$(qemu_line) $(drive /vm/base.qcow2) -cdrom /mirror/dev/iso/$g_media -boot d"
+    do_ docker exec -d "$ctr" sh -c "$q >/vm/qemu.log 2>&1"
+    echo "installing $name: console: launch console $name   (ssh on port $port after the first boot)" ;;
+run)
+    row "$name"
+    [ -f "$dir/base.qcow2" ] || [ $dry = 1 ] || die "$name is not installed: launch install $name"
+    shift 2 2>/dev/null || shift $#
+    tag=work; from=
+    while [ $# -gt 0 ]; do case $1 in --from) from=$2; shift 2 ;; *) tag=$1; shift ;; esac; done
+    case $tag$from in *[!A-Za-z0-9._-]*) die "an overlay name is letters, digits, dot, dash and underscore" ;; esac
+    [ ! -f "$dir/kept/$tag.qcow2" ] || die "$tag is a kept disk (read-only): launch run $name NEWNAME --from $tag"
+    start_container
+    do_ docker exec "$ctr" mkdir -p /vm/overlays
+    if [ -f "$dir/overlays/$tag.qcow2" ]; then
+        echo "$name: reusing overlay $tag"
+    else
+        back=/vm/base.qcow2
+        if [ -n "$from" ]; then
+            [ -f "$dir/kept/$from.qcow2" ] || [ $dry = 1 ] || die "no kept disk $from (launch overlays $name)"
+            back=/vm/kept/$from.qcow2
+        fi
+        do_ docker exec "$ctr" qemu-img create -q -f qcow2 -b "$back" -F qcow2 /vm/overlays/$tag.qcow2
+    fi
+    q="$(qemu_line) $(drive /vm/overlays/$tag.qcow2)"
+    # mac99 (macppc, powerpc): OpenBIOS boots only from the machine's IDE disk, and FreeBSD's ata driver times out on it, so
+    # the loader reads a read-only snapshot of the disk on IDE while the system runs from the virtio overlay
+    case $g_machine,$name in mac99*,openbsd*|mac99*,netbsd*) ;; mac99*) q="$q -drive file=/vm/base.qcow2,format=qcow2,if=ide,index=0,snapshot=on" ;; esac
+    do_ docker exec -d "$ctr" sh -c "$q >/vm/qemu.log 2>&1"
+    if [ "$g_answers" != - ] && [ $dry = 0 ]; then
+        cp "$here/answers.py" "$dir/answers.py"
+        docker exec -d "$ctr" python3 /vm/answers.py "$g_answers"
+    fi
+    echo "$name running: ssh -p $port root@127.0.0.1 (from the container: launch console $name)" ;;
+zero)
+    row "$name"
+    # bs in bytes: GNU dd has no lower-case m; the dd ends when the filesystem is full, which is the point
+    # every mount point backed by a disk (/dev/...): OpenBSD and NetBSD split the disk into /, /usr, /var, /home ...; tmpfs and mfs are RAM and left alone
+    "$here/launch" ssh "$name" 'for m in $(df -P | awk "NR>1 && \$1 ~ /^\\/dev\\// {print \$6}"); do dd if=/dev/zero of=$m/zerofill bs=1048576 2>/dev/null; sync; rm -f $m/zerofill; done; sync; sleep 2; sync' </dev/null >/dev/null 2>&1 || true ;;
+compact)
+    row "$name"
+    tag=$3; f=$dir/overlays/$tag.qcow2
+    [ -n "$tag" ] && [ -f "$f" ] || die "usage: launch compact $name OVERLAY (launch overlays $name)"
+    ! docker ps --format '{{.Names}}' | grep -qx "$ctr" || die "$name is running: launch stop $name first"
+    before=$(wc -c < "$f")
+    back=$(head -c 4096 "$f" | grep -ao '/vm/[A-Za-z0-9._/-]*qcow2' | head -1)
+    [ -n "$back" ] || die "cannot read the backing file of $tag"
+    "$here/launch" run "$name" "$tag" >/dev/null
+    "$here/launch" wait "$name" || { "$here/launch" stop "$name" >/dev/null 2>&1; die "$name does not boot to ssh: $tag not compacted"; }
+    "$here/launch" zero "$name"
+    "$here/launch" stop "$name" >/dev/null
+    docker run --rm -v "$dir:/vm" alpine:edge sh -c "apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c -B $back -F qcow2 /vm/overlays/$tag.qcow2 /vm/overlays/$tag.new && mv /vm/overlays/$tag.new /vm/overlays/$tag.qcow2" || die "convert failed: $tag unchanged"
+    echo "$name: $tag compacted, $((before / 1048576)) MB -> $(( $(wc -c < "$f") / 1048576 )) MB" ;;
+thaw)
+    row "$name"
+    tag=$3; f=$dir/kept/$tag.qcow2
+    [ -n "$tag" ] && [ -f "$f" ] || die "usage: launch thaw $name KEPT (launch overlays $name)"
+    used=$(grep -al "/vm/kept/$tag.qcow2" "$dir"/overlays/*.qcow2 "$dir"/kept/*.qcow2 2>/dev/null || true)
+    [ -z "$used" ] || die "$tag is the base of: $(echo $used | xargs -n1 basename | tr '\n' ' ')"
+    [ ! -e "$dir/overlays/$tag.qcow2" ] || die "an overlay $tag exists"
+    docker run --rm -v "$dir:/vm" alpine:edge sh -c "mkdir -p /vm/overlays && mv /vm/kept/$tag.qcow2 /vm/overlays/$tag.qcow2 && chmod 644 /vm/overlays/$tag.qcow2"
+    echo "$name: $tag is an overlay again" ;;
+overlays|keep|drop|reset)
+    row "$name"
+    [ -d "$dir" ] || die "$name has no disk directory yet"
+    # the files were written by root in the container: look and change them as root in one, never while the guest runs
+    run_as_root() { docker run --rm -v "$dir:/vm" alpine:edge sh -c "$1" sh "${@:2}"; }
+    case $cmd in
+    overlays)
+        for d in overlays kept; do
+            for f in "$dir/$d"/*.qcow2; do
+                [ -f "$f" ] || continue
+                b=$(head -c 4096 "$f" | grep -ao '/vm/[A-Za-z0-9._/-]*qcow2' | head -1)
+                printf '%-8s %-24s %8s MB  on %s\n' "$d" "$(basename "$f" .qcow2)" "$(( $(wc -c < "$f") / 1048576 ))" "${b:-?}"
+            done
+        done ;;
+    *)
+        ! docker ps --format '{{.Names}}' | grep -qx "$ctr" || die "$name is running: launch stop $name first"
+        tag=$3
+        [ -n "$tag" ] || [ $cmd = reset ] || die "usage: launch $cmd $name OVERLAY"
+        case $cmd in
+        reset) docker run --rm -v "$dir:/vm" alpine:edge rm -f /vm/overlays/work.qcow2 ;;
+        keep)
+            as=${4:-$tag}
+            [ -f "$dir/overlays/$tag.qcow2" ] || die "no overlay $tag (launch overlays $name)"
+            [ ! -e "$dir/kept/$as.qcow2" ] || die "a kept disk $as exists"
+            [ -n "${KEEP_NOCOMPACT:-}" ] || "$here/launch" compact "$name" "$tag" || die "not kept: compaction failed (KEEP_NOCOMPACT=1 to keep it as it is)"
+            docker run --rm -v "$dir:/vm" alpine:edge sh -c "mkdir -p /vm/kept && mv /vm/overlays/$tag.qcow2 /vm/kept/$as.qcow2 && chmod 444 /vm/kept/$as.qcow2"
+            echo "$name: kept $as (read-only); build on it with: launch run $name NEWNAME --from $as" ;;
+        drop)
+            f=$dir/overlays/$tag.qcow2; [ -f "$f" ] || f=$dir/kept/$tag.qcow2
+            [ -f "$f" ] || die "no overlay or kept disk $tag (launch overlays $name)"
+            used=$(grep -al "/vm/kept/$tag.qcow2" "$dir"/overlays/*.qcow2 "$dir"/kept/*.qcow2 2>/dev/null || true)
+            [ -z "$used" ] || die "$tag is the base of: $(echo $used | xargs -n1 basename | tr '\n' ' ')"
+            docker run --rm -v "$dir:/vm" alpine:edge sh -c "rm -f /vm/${f#$dir/}"
+            echo "$name: dropped $tag" ;;
+        esac ;;
+    esac ;;
+console)
+    row "$name"
+    do_ docker exec -it "$ctr" socat -,raw,echo=0,escape=0x1d UNIX-CONNECT:/vm/ser.sock ;;
+ssh|wait)
+    row "$name"
+    sshq() { docker exec -i "$ctr" sshpass -p runner ssh -q -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20 -p "$port" root@127.0.0.1 "$@"; }
+    if [ "$cmd" = wait ]; then
+        i=0
+        until sshq true </dev/null >/dev/null 2>&1; do
+            i=$((i+1)); [ $i -le 160 ] || die "no ssh to $name after 40 minutes (launch console $name)"
+            docker exec "$ctr" pgrep qemu-system >/dev/null 2>&1 || die "QEMU of $name exited (see $dir/qemu.log)"
+            sleep 15
+        done
+    else
+        shift 2 2>/dev/null || shift $#; sshq "$@"
+    fi ;;
+stop)
+    row "$name"
+    # quit QEMU through its monitor first: it writes out the qcow2 metadata it caches, and a killed QEMU leaves a half-written disk
+    if [ $dry = 0 ] && docker exec "$ctr" test -S /vm/mon.sock 2>/dev/null; then
+        docker exec "$ctr" sh -c 'printf "quit\n" | socat - UNIX-CONNECT:/vm/mon.sock' >/dev/null 2>&1 || true
+        for i in 1 2 3 4 5 6 7 8 9 10; do docker exec "$ctr" pgrep qemu-system >/dev/null 2>&1 || break; sleep 1; done
+    fi
+    do_ docker rm -f "$ctr" ;;
+*)
+    die "usage: launch [-n] matrix | list | check [NAME] | fetch NAME | install NAME | run NAME | wait NAME | ssh NAME [CMD] | console NAME | stop NAME" ;;
+esac

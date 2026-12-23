@@ -20,8 +20,9 @@ OPENBSD = [
     (r"Password for root account\? \(again\)\s*$", "runner"),
     (r"Start sshd\(8\) by default\? \[\w+\]\s*$", "yes"),
     (r"expect to run the X Window System\? \[\w+\]\s*$", "no"),
-    (r"Change the default console to com0\? \[\w+\]\s*$", "yes"),
+    (r"Change the default console to (?:com0|zstty0)\? \[\w+\]\s*$", "yes"),
     (r"Which speed should com0 use\? .*\]\s*$", ""),
+    (r"Which speed should zstty0 use\? .*\]\s*$", "done"),     # macppc: the default [1] is not a valid choice
     (r"Setup a user\? .*\]\s*$", "runner"),
     (r"Full name for user runner\? \[.*\]\s*$", ""),
     (r"Password for user runner\? \(will not echo\)\s*$", "runner"),
