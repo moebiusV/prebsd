@@ -58,6 +58,11 @@ vmsetup() {
     [ $family$arch = netbsdi386 ] && auth=pass
     acc="-enable-kvm -cpu host"
     if [ $arch = i386 ]; then port=$((port + 10)); boot=bios; fi
+    # the 7.4 amd64 installer is booted through the BIOS and writes an MBR disk, so the guest boots that way too (8.0's ready-made image is UEFI)
+    [ $family$arch$version = openbsdamd647.4 ] && boot=bios
+    # its kernel takes a page fault in memset (rep stosb) under KVM on this AMD host, with or without the fast-string features masked
+    # (-cpu host,-erms,-fsrm): it runs in the emulator, like the i386 guests
+    [ $family$arch$version = openbsdamd647.4 ] && acc="-accel tcg -cpu max"
     # OpenBSD i386 under KVM on this AMD host runs its kernel about 30 times slower than the emulator (copying 64 KB in /dev/zero takes 1.4 ms
     # against 0.04 ms): the machine is emulated (TCG, 4 vCPUs) until that is understood
     [ $family$arch = openbsdi386 ] && acc="-accel tcg -cpu max"
@@ -110,7 +115,7 @@ vmboot() {
 # vmhalt: shut down from inside, wait for QEMU to exit, stop the container
 vmhalt() {
     if vmrunning; then
-        if [ $family = netbsd ] || [ $family$arch = openbsdi386 ]; then vmssh root '/sbin/shutdown -p now' </dev/null >/dev/null 2>&1 || true
+        if rootlogin; then vmssh root '/sbin/shutdown -p now' </dev/null >/dev/null 2>&1 || true
         else vmssh runner 'sudo shutdown -p now' </dev/null >/dev/null 2>&1 || true; fi
         i=0; while qalive; do i=$((i+1)); [ $i -gt 60 ] && die "$name did not halt"; sleep 5; done
     fi
@@ -124,7 +129,9 @@ vmenv() {
     *) echo "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin:/usr/bin:/bin" ;;
     esac
 }
-vmroot() { if [ $family = netbsd ] || [ $family$arch = openbsdi386 ]; then vmssh root "$@"; else vmssh runner sudo "$@"; fi; }
+# the images with no sudo, where root logs in over ssh (installed by hand: NetBSD, OpenBSD i386, OpenBSD 7.4 amd64)
+rootlogin() { [ $family = netbsd ] || [ $family$arch = openbsdi386 ] || [ $family$arch$version = openbsdamd647.4 ]; }
+vmroot() { if rootlogin; then vmssh root "$@"; else vmssh runner sudo "$@"; fi; }
 vmsmoke() { vmssh runner "env $(vmenv) sh -s" < "$here/guest/smoke.sh"; }
 
 # vminstall ISO: install the OS from the official installer image onto a new disk /vm/base.qcow2 (serial console driven by installer.py)
@@ -169,7 +176,10 @@ v_build() {
     vmboot "$disk" "$fmt"
     out_=$(vmroot env $(vmenv) sh -s $family $(pkglist) < "$here/guest/install-bsd.sh") || true
     echo "$out_" | tail -n 3
-    [ $family$arch = openbsdi386 ] && vmroot 'echo "permit nopass keepenv runner" > /etc/doas.conf; chmod 600 /etc/doas.conf' </dev/null
+    { [ $family$arch = openbsdi386 ] || [ $family$arch$version = openbsdamd647.4 ]; } && vmroot 'echo "permit nopass keepenv runner" > /etc/doas.conf; chmod 600 /etc/doas.conf' </dev/null
+    # OpenBSD 7.4 amd64 takes a page fault in memset a few minutes after boot, while reorder_kernel (find, sort, ctfconv) relinks the kernel,
+    # with KVM or without; this guest only runs newfs and fsck, so the relink is switched off
+    [ $family$arch$version = openbsdamd647.4 ] && vmroot 'chmod 000 /usr/libexec/reorder_kernel' </dev/null
     missing=$(echo "$out_" | sed -n 's/^MISSING://p')
     echo "$missing" > "$vmdir/missing"
     vmhalt
@@ -206,7 +216,7 @@ v_run() {
     # DEV_ROOT=1 runs as root where the image lets root log in over ssh (NetBSD, OpenBSD i386): its runner has no sudo or doas
     ru=runner
     if [ -n "${DEV_ROOT:-}" ]; then
-        if [ $family = netbsd ] || [ $family$arch = openbsdi386 ]; then ru=root; else die "DEV_ROOT: $name does not let root log in"; fi
+        if rootlogin; then ru=root; else die "DEV_ROOT: $name does not let root log in"; fi
     fi
     gp='PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/pkg/bin:/usr/pkg/sbin:/usr/local/bin:/usr/local/sbin:$PATH; export PATH;'
     if [ -n "${DEV_SYNC:-}" ]; then       # DEV_SYNC=1: copy the working directory in, and the results back

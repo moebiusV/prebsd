@@ -1,3 +1,12 @@
+2026-12-23  David Walther
+
+	* dev/images.conf, dev/launch/guests.table, dev/dev-images: openbsd-7.4-amd64, installed from install74.iso
+	(mirror/dev/iso; the installer is no longer on the main OpenBSD mirror: mirror.aarnet.edu.au has it): the last
+	OpenBSD whose newfs makes UFS0 (-O 0).  It boots through the BIOS (the installer writes an MBR disk), in the
+	emulator (its kernel takes a page fault in memset under KVM on this host), with root logging in over ssh and no
+	sudo (rootlogin() in dev-images: also used to halt it); reorder_kernel is switched off.  Mounting a UFS0 volume
+	panics its kernel (support was broken in OpenBSD 5.5 and deleted in 7.5): make and fsck them, do not mount them.
+
 2026-12-22  David Walther
 
 	* dev/launch/launch: zero fills every /dev-backed mount point, not only /; wait resets the

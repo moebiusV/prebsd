@@ -2,6 +2,9 @@ prebsd NEWS
 ==========
 
 unreleased
+  * dev-images: openbsd-7.4-amd64, for UFS0 (newfs -O 0), which OpenBSD removed in 7.5.  It runs in the emulator
+    with root logging in over ssh; its kernel panics on mounting a UFS0 volume, so such volumes are made and
+    fsck'd, not mounted.
   * dev-images: DEV_WORKFS=tmpfs|mfs keeps a DEV_SYNC work directory in memory (the sparc64
     guests' emulated IDE controller wedges under large writes); DEV_ROOT=1 runs vm guests as
     root; commands get a PATH that includes the BSD sbin and /usr/pkg directories.
