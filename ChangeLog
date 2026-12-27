@@ -1,5 +1,9 @@
 2026-12-26  David Walther
 
+	* dev/MANIFEST.json: openbsd-8.0-macppc saved again from the dev overlay.
+
+2026-12-26  David Walther
+
 	* dev/launch/launch, dev/launch/guests.table: OpenBSD 8.0 macppc boots:
 	ofwboot and the kernel from the install CD, the system on an LSI SCSI
 	disk (new disk type scsi).  wait no longer resets a guest that is meant

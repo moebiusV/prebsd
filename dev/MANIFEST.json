@@ -281,14 +281,14 @@
     "openbsd-8.0-macppc": {
       "arch": "macppc",
       "base": "launch:openbsd-8.0-macppc",
-      "built": "2026-12-22",
+      "built": "2026-12-27",
       "file": "dev-openbsd-8.0-macppc.qcow2",
       "kind": "emu",
       "login": "root/runner",
       "os": "openbsd",
       "platform": "qemu-system-ppc",
-      "sha256": "c058118a40ae4c2f62ef789576512b5ce48d2b5599b04cabbd2942ba9e2db8f4",
-      "size": 879034368,
+      "sha256": "31ca934ea1a53d6a92b4c32fa3d41ab432fa8c1b9380bd6416dad5bb9ddfe463",
+      "size": 878575616,
       "smoke": "OpenBSD 8.0 macppc;4321;",
       "use": "dev-images run openbsd-8.0-macppc [cmd]",
       "version": "8.0"
