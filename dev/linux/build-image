@@ -1,7 +1,9 @@
 #!/bin/sh
 # build-image FAMILY ARCH: build a bootable Linux disk for QEMU (Alpine or Debian, any architecture they have).
 #   build-image alpine x86_64|x86|aarch64|armv7|armhf|ppc64le|s390x|riscv64|loongarch64
-#   build-image debian amd64|armhf|s390x
+#   build-image debian amd64|armhf|s390x|powerpc
+# powerpc (32-bit big-endian) is Debian sid from debian-ports, unpacked in an amd64 container; its programs run through a qemu-ppc
+# binfmt handler with the F flag, which must be registered first.
 # The system is installed into a directory inside a container of the guest's own architecture (the host runs it through qemu-user
 # binfmt handlers), packed into an ext4 image with mke2fs -d (no mount, no loop device) and converted to qcow2.  The kernel and the
 # initramfs are kept beside the disk: launch boots them with QEMU's -kernel/-initrd, so no boot loader is needed.
@@ -25,9 +27,11 @@ alpine:loongarch64) plat=linux/loong64; flavor=lts; con=ttyS0 ;;
 debian:amd64)      plat=linux/amd64;   kimg=linux-image-amd64; con=ttyS0 ;;
 debian:armhf)      plat=linux/arm/v7;  kimg=linux-image-armmp; con=ttyAMA0 ;;   # trixie has no i386 kernel: its 32-bit little-endian cell is armhf
 debian:s390x)      plat=linux/s390x;   kimg=linux-image-s390x; con=ttyS0 ;;
+debian:powerpc)    plat=linux/amd64;   kimg=linux-image-powerpc; con=ttyPZ0; debian_rel=sid ;;
 *) die "no such image: $fam $arch" ;;
 esac
-if [ $fam = alpine ]; then name=alpine-$alpine_ver-$arch; else name=debian-$debian_ver-$arch; fi
+if [ $fam = alpine ]; then name=alpine-$alpine_ver-$arch; elif [ $debian_rel = sid ]; then name=debian-sid-$arch; else name=debian-$debian_ver-$arch; fi
+[ $arch != powerpc ] || grep -q enabled /proc/sys/fs/binfmt_misc/qemu-ppc 2>/dev/null || die "no qemu-ppc binfmt handler is registered"
 dir=$root/mirror/dev/launch/$name; mkdir -p "$dir"
 work=$root/mirror/dev/work/linux-$name; rm -rf "$work"; mkdir -p "$work"
 echo "== $name ($plat), console $con"
@@ -46,7 +50,7 @@ if [ $fam = alpine ]; then
         -e ARCH=$arch -e CON=$con -e FLAVOR=$flavor -e NAME=$name "$img" sh /guest/alpine-rootfs.sh
 else
     docker run --rm --platform $plat -v "$work:/out" -v "$here:/guest:ro" -v "$root/dev/packages:/packages:ro" \
-        -e ARCH=$arch -e CON=$con -e KIMG=$kimg -e REL=$debian_rel -e NAME=$name debian:$debian_rel sh /guest/debian-rootfs.sh
+        -e ARCH=$arch -e CON=$con -e KIMG=$kimg -e REL=$debian_rel -e NAME=$name debian:trixie sh /guest/debian-rootfs.sh
 fi
 [ -f "$work/root.raw" ] && [ -f "$work/vmlinuz" ] && [ -f "$work/initrd.img" ] || die "the container left no image (see above)"
 docker run --rm -v "$work:/w" alpine:edge sh -c 'apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c /w/root.raw /w/base.qcow2 && rm /w/root.raw'
