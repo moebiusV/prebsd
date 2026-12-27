@@ -2,6 +2,8 @@ prebsd NEWS
 ==========
 
 unreleased
+  * launch: OpenBSD 8.0 macppc boots (kernel from the install CD, system on a SCSI disk); dev/launch/REPAIRS.md
+    records what each repaired guest needed.
   * dev-images: openbsd-5.4-amd64, the last OpenBSD before the 5.5 time_t change that broke UFS0 (4.3BSD
     format): its newfs -O 0 volumes mount and write.  Installed from install54.iso (rsync.bg.gentoo.org keeps it;
     no mirror of OpenBSD itself does).  installer.py has a rule set for 5.4's prompts ("openbsd54"), which end at

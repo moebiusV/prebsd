@@ -1,5 +1,13 @@
 2026-12-26  David Walther
 
+	* dev/launch/launch, dev/launch/guests.table: OpenBSD 8.0 macppc boots:
+	ofwboot and the kernel from the install CD, the system on an LSI SCSI
+	disk (new disk type scsi).  wait no longer resets a guest that is meant
+	to stop at the firmware prompt.
+	* dev/launch/REPAIRS.md: new: what each repaired guest needed.
+
+2026-12-26  David Walther
+
 	* dev/launch/launch: zero fails when the guest stops answering, instead
 	of reporting success; compact then leaves the overlay as it was.
 	* dev/dev-images: save gives up when zero fails, in place of the

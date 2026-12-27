@@ -89,6 +89,7 @@ qemu_line() {
 drive() {   # drive FILE
     case $g_disk in
     virtio) echo "-drive file=$1,format=qcow2,if=virtio,discard=unmap,detect-zeroes=unmap" ;;
+    scsi)   echo "-drive file=$1,format=qcow2,if=none,id=d0,discard=unmap,detect-zeroes=unmap -device lsi53c895a,id=scsi0 -device scsi-hd,drive=d0,bus=scsi0.0" ;;
     ide)    echo "-drive file=$1,format=qcow2,if=ide" ;;   # no unmap on IDE (not the cause of the sparc64 IDE wedge; see DEV_WORKFS in dev-images)
     esac
 }
@@ -166,6 +167,8 @@ run)
     q="$(qemu_line) $(drive /vm/overlays/$tag.qcow2)"
     # mac99 (macppc, powerpc): OpenBIOS boots only from the machine's IDE disk, and FreeBSD's ata driver times out on it, so
     # the loader reads a read-only snapshot of the disk on IDE while the system runs from the virtio overlay
+    # OpenBSD on mac99: ofwboot and the kernel come from the install CD, the system from the SCSI disk (see guests.table)
+    case $g_machine,$name,$g_disk in mac99*,openbsd*,scsi) q="$q -cdrom /mirror/dev/iso/$g_media" ;; esac
     case $g_machine,$name in mac99*,openbsd*|mac99*,netbsd*) ;; mac99*) q="$q -drive file=/vm/base.qcow2,format=qcow2,if=ide,index=0,snapshot=on" ;; esac
     do_ docker exec -d "$ctr" sh -c "$q >/vm/qemu.log 2>&1"
     if [ "$g_answers" != - ] && [ $dry = 0 ]; then
@@ -250,8 +253,9 @@ ssh|wait)
             docker exec "$ctr" pgrep qemu-system >/dev/null 2>&1 || die "QEMU of $name exited (see $dir/qemu.log)"
             # OpenBIOS (powerpc, sparc64) sometimes finds no boot file on the disk and stops at its prompt, though the same disk boots the next
             # time: reset the machine through the monitor (at most three times)
+            # (a guest whose answers start at the firmware prompt is meant to stop there: it is not reset)
             # (only the console text after the last reset counts: the log belongs to root in the container and is not truncated here)
-            if tail -c +$(( ${mark:-0} + 1 )) "$dir/console.log" 2>/dev/null | tail -c 400 | tr -d '\000' | grep -aq 'No valid state has been set' && [ ${resets:-0} -lt 3 ]; then
+            if tail -c +$(( ${mark:-0} + 1 )) "$dir/console.log" 2>/dev/null | tail -c 400 | tr -d '\000' | grep -aq 'No valid state has been set' && [ ${resets:-0} -lt 3 ] && [ "${g_answers#0 > }" = "$g_answers" ]; then
                 resets=$(( ${resets:-0} + 1 )); echo "launch: $name stopped at the firmware prompt, resetting ($resets)" >&2
                 mark=$(wc -c < "$dir/console.log")
                 docker exec "$ctr" sh -c 'printf "system_reset\n" | socat - UNIX-CONNECT:/vm/mon.sock' >/dev/null 2>&1 || true

@@ -278,6 +278,8 @@ has the QEMU machine, memory limit, network card, firmware and console
 settings that made it boot, and the answers the guest's kernel asks for at
 boot (NetBSD macppc asks for its root device).  A guest is installed once,
 
+Guests that needed repair, and how, are listed in `dev/launch/REPAIRS.md`.
+
 ```
 dev/launch/launch fetch NAME       # the installer image, into mirror/dev/iso
 dev/launch/launch install NAME     # blank disk, console on a socket; the install is driven by dev/installer.py or by hand
