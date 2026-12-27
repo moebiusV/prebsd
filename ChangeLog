@@ -1,5 +1,12 @@
 2026-12-26  David Walther
 
+	* dev/launch/launch: zero fails when the guest stops answering, instead
+	of reporting success; compact then leaves the overlay as it was.
+	* dev/dev-images: save gives up when zero fails, in place of the
+	separate check added today.
+
+2026-12-26  David Walther
+
 	* dev/dev-images: do not save an emulated guest that stopped answering
 	while its free space was zeroed: its disk is half written.
 

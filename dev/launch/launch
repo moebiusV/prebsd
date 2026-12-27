@@ -177,7 +177,7 @@ zero)
     row "$name"
     # bs in bytes: GNU dd has no lower-case m; the dd ends when the filesystem is full, which is the point
     # every mount point backed by a disk (/dev/...): OpenBSD and NetBSD split the disk into /, /usr, /var, /home ...; tmpfs and mfs are RAM and left alone
-    "$here/launch" ssh "$name" 'for m in $(df -P | awk "NR>1 && \$1 ~ /^\\/dev\\// {print \$6}"); do dd if=/dev/zero of=$m/zerofill bs=1048576 2>/dev/null; sync; rm -f $m/zerofill; done; sync; sleep 2; sync' </dev/null >/dev/null 2>&1 || true ;;
+    "$here/launch" ssh "$name" 'for m in $(df -P | awk "NR>1 && \$1 ~ /^\\/dev\\// {print \$6}"); do dd if=/dev/zero of=$m/zerofill bs=1048576 2>/dev/null; sync; rm -f $m/zerofill; done; sync; sleep 2; sync' </dev/null >/dev/null 2>&1 || die "zeroing $name failed: the guest stopped answering; its disk may be half written" ;;
 compact)
     row "$name"
     tag=$3; f=$dir/overlays/$tag.qcow2
@@ -188,7 +188,7 @@ compact)
     [ -n "$back" ] || die "cannot read the backing file of $tag"
     "$here/launch" run "$name" "$tag" >/dev/null
     "$here/launch" wait "$name" || { "$here/launch" stop "$name" >/dev/null 2>&1; die "$name does not boot to ssh: $tag not compacted"; }
-    "$here/launch" zero "$name"
+    "$here/launch" zero "$name" || { "$here/launch" stop "$name" >/dev/null 2>&1; die "$tag not compacted"; }
     "$here/launch" stop "$name" >/dev/null
     docker run --rm -v "$dir:/vm" alpine:edge sh -c "apk add --no-cache qemu-img >/dev/null 2>&1; qemu-img convert -O qcow2 -c -B $back -F qcow2 /vm/overlays/$tag.qcow2 /vm/overlays/$tag.new && mv /vm/overlays/$tag.new /vm/overlays/$tag.qcow2" || die "convert failed: $tag unchanged"
     echo "$name: $tag compacted, $((before / 1048576)) MB -> $(( $(wc -c < "$f") / 1048576 )) MB" ;;
