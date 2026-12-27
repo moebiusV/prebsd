@@ -1,5 +1,10 @@
 2026-12-26  David Walther
 
+	* dev/dev-images: do not save an emulated guest that stopped answering
+	while its free space was zeroed: its disk is half written.
+
+2026-12-26  David Walther
+
 	* dev/linux/build-image, dev/linux/debian-rootfs.sh, dev/launch/guests.table:
 	debian-sid-powerpc, from debian-ports: the 32-bit big-endian Linux.  It
 	boots on mac99 and takes ssh.

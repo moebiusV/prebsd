@@ -343,6 +343,8 @@ e_save() {
     # the saved disk carries all of their old bytes.  DEV_NOZERO=1 skips it (it writes the whole free space once, slowly under emulation).
     if [ -z "${DEV_NOZERO:-}" ]; then
         "$launch" zero "$name"
+        # a guest that hung or died while zeroing has a half-written disk: keep the saved one
+        timeout 120 "$launch" ssh "$name" true </dev/null || { "$launch" stop "$name" >/dev/null 2>&1; die "$name stopped answering while zeroing: not saved"; }
     fi
     "$launch" stop "$name" >/dev/null
     echo "$smoke"
