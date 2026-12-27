@@ -9,8 +9,9 @@ What went wrong booting or installing a guest, and what fixed it.  Add to this w
   release kernel from the install CD on the disk as /bsd (a stripped one gives "symtab unaligned").
 - Firmware sometimes stops at its prompt: `launch wait` resets the machine.
 - The emulated IDE controller loses interrupts ("wd0: timeout") and the guest hangs under heavy writes.  Keep build trees in memory
-  (DEV_WORKFS).  Zero-filling the free space to compact the saved disk hangs the same way (both of two tries), so the saved disk stays
-  uncompacted; `zero` now fails instead of reporting success, and `save` then keeps the old disk.
+  (DEV_WORKFS).  Zero-filling the free space inside the guest hangs the same way (both of two tries); `zero` now fails instead of
+  reporting success, and `save` then keeps the old disk.  Nothing is lost by it: zeroing a copy's free space from the host and
+  compressing it again (2026-12-26) gave a file no smaller than the saved one.
 
 ## NetBSD 11.0 sparc64
 - Stock firmware.  sysinst is bypassed: get the shell (Enter, Enter, x, Enter), write a Sun disklabel with a cylinder-aligned a at 0 and

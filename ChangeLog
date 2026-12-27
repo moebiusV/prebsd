@@ -1,5 +1,10 @@
 2026-12-26  David Walther
 
+	* dev/launch/REPAIRS.md: the openbsd-8.0-sparc64 disk has nothing to
+	gain from compaction.
+
+2026-12-26  David Walther
+
 	* dev/MANIFEST.json: openbsd-8.0-macppc saved again from the dev overlay.
 
 2026-12-26  David Walther
