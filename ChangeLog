@@ -1,3 +1,13 @@
+2026-12-26  David Walther
+
+	* dev/launch/guests.table: the Debian guests boot with net.ifnames=0,
+	so that eth0 keeps its name and gets an address; debian-13-armhf runs
+	on virt,highmem=off, its 32-bit kernel not reaching the PCI window above
+	4 GB; alpine-3.25-loongarch64 boots through the EDK2 firmware, which
+	gives it the ACPI tables without which it found no PCI bus and panicked.
+	* dev/linux/debian-rootfs.sh: name the virtio drivers for the initramfs,
+	which mkinitramfs under qemu-user left out.
+
 2026-12-23  David Walther
 
 	* dev/images.conf, dev/launch/guests.table, dev/installer.py, dev/dev-images: openbsd-5.4-amd64

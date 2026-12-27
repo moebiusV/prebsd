@@ -9,6 +9,9 @@ debootstrap --arch=$ARCH --variant=minbase --include=$inc $REL $T http://deb.deb
 mount -t proc proc $T/proc 2>/dev/null || true
 pkgs=$(sed -e 's/#.*//' /packages/debian-vm.txt | tr -s ' \n' ' ')
 chroot $T apt-get update -qq
+# mkinitramfs runs here under qemu-user with no hardware to look at: name the virtual drivers the guest boots from.
+mkdir -p $T/etc/initramfs-tools
+printf 'virtio_pci\nvirtio_blk\nvirtio_net\n' >> $T/etc/initramfs-tools/modules
 chroot $T apt-get install -y -qq --no-install-recommends $KIMG $pkgs
 echo "root:runner" | chroot $T chpasswd
 printf 'PermitRootLogin yes\nUseDNS no\nPasswordAuthentication yes\n' > $T/etc/ssh/sshd_config.d/10-runner.conf
