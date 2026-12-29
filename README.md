@@ -232,6 +232,17 @@ software on (and macOS).  It needs only Docker and, for the virtual machines, `/
 | `openbsd-8.0-sparc64` | OpenBSD 8.0, sparc64 (64-bit big-endian) | emu | `launch install` |
 | `openbsd-8.0-macppc` | OpenBSD 8.0, macppc (32-bit big-endian) | emu | `launch install` |
 
+**The macOS images** are installed by hand and then set up so that they boot
+with nobody at the screen (OpenCore `ScanPolicy` 257, `dev/macos-oc.sh`) and can
+mount FUSE file systems (macFUSE and pkg-config, `dev/guest/install-macos.sh`).
+macFUSE needs three things done at the guest's screen, which `dev/macos-gui.py
+NAME` reads and drives: full disk access for remote users (System Settings,
+Sharing, Remote Login), Allow for the blocked system software (Privacy &
+Security), and a restart.  Boot a candidate OpenCore or system disk with
+`DEV_OC=` or `DEV_DISK=` (paths under `/vm` in the container), and keep a running
+guest as the new image with `dev/macos-save.sh NAME`, then, once a fresh boot of
+it has passed, `dev/macos-save.sh NAME install`.
+
 **Containers and built VMs** are made once, then run:
 
 ```

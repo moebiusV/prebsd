@@ -270,7 +270,7 @@ baseboot() {
     docker run -d --init --name "$ctr" --device /dev/kvm --cpuset-cpus "$cpus" --memory 9g \
         -v "$vmdir:/vm" -v "$root/mirror:/mirror:ro" alpine:edge sleep infinity >/dev/null
     vmx sh -c 'apk add --no-cache qemu-system-x86_64 qemu-img openssh-client socat >/dev/null 2>&1' || die "cannot install qemu in the container"
-    vmx sh -c "rm -f /vm/work.qcow2 /vm/*.sock /vm/console.log /vm/key; install -m 600 /mirror/vm/$name-host.id_rsa /vm/key; qemu-img create -q -f qcow2 -b /mirror/$base -F qcow2 /vm/work.qcow2"
+    vmx sh -c "rm -f /vm/work.qcow2 /vm/*.sock /vm/console.log /vm/key; install -m 600 /mirror/vm/$name-host.id_rsa /vm/key; qemu-img create -q -f qcow2 -b ${DEV_DISK:-/mirror/$base} -F qcow2 /vm/work.qcow2"
     wait=120                            # tries, five seconds apart
     case $disk_if in
     macos)  # OpenCore boots the disk; the firmware, its variables and OpenCore are files beside the image
@@ -288,11 +288,11 @@ baseboot() {
         machine="$machine -device isa-applesmc,osk='$osk' -smbios type=2 -device vmware-svga"
         machine="$machine -drive if=pflash,format=raw,readonly=on,file=/mirror/vm/$name.ovmf-code.fd -drive if=pflash,format=raw,file=/vm/vars.fd"
         drive="-device ich9-ahci,id=sata"
-        drive="$drive -drive id=oc,if=none,snapshot=on,format=qcow2,file=/mirror/vm/$name.opencore.qcow2 -device ide-hd,bus=sata.2,drive=oc"
-        drive="$drive -drive id=hd,if=none,format=qcow2,file=/vm/work.qcow2 -device ide-hd,bus=sata.4,drive=hd"
+        drive="$drive -drive id=oc,if=none,snapshot=on,format=qcow2,file=${DEV_OC:-/mirror/vm/$name.opencore.qcow2} -device ide-hd,bus=sata.2,drive=oc"
+        drive="$drive -drive id=hd,if=none,format=qcow2,file=/vm/work.qcow2,discard=unmap,detect-zeroes=unmap -device ide-hd,bus=sata.4,drive=hd"
     fi
     vmx sh -c "qemu-system-x86_64 -enable-kvm -m $vmmem $machine -display none \
-        -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off \
+        -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off -qmp unix:/vm/qmp.sock,server=on,wait=off \
         $drive -netdev user,id=n0,hostfwd=tcp::$port-:22 -device $nic,netdev=n0 >/vm/qemu.log 2>&1 &"
     i=0; until basessh true </dev/null >/dev/null 2>&1; do
         i=$((i+1)); qalive || die "QEMU exited ($vmdir/qemu.log)"; [ $i -gt $wait ] && die "no ssh to $name ($vmdir/console.log)"; sleep 5
