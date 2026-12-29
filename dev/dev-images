@@ -253,6 +253,15 @@ basesetup() {
     [ $family != macos ] || osk=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["osk"])' "$prof") || die "cannot read $prof"
 }
 basessh() { vmx ssh $sopts -i /vm/key -o BatchMode=yes -p $port root@127.0.0.1 "$@"; }
+# OpenCore stops at its picker (EFI, macOS) and waits for a key.  While nothing has booted (the fresh overlay is still
+# all but empty), move off the first entry and press return.
+picker() {
+    [ $(vmx stat -c %s /vm/work.qcow2) -lt 1048576 ] || return 0
+    for key in right ret; do
+        echo "sendkey $key" | vmx socat -t 1 - UNIX-CONNECT:/vm/mon.sock >/dev/null 2>&1 || true
+        sleep 1
+    done
+}
 baseboot() {
     other=$(docker ps --format '{{.Names}}' | grep '^dev-' | grep -vx "$ctr" || true)
     [ -z "$other" ] || die "another dev container is running ($other): one at a time"
@@ -286,7 +295,9 @@ baseboot() {
         -chardev socket,id=ser,path=/vm/ser.sock,server=on,wait=off,logfile=/vm/console.log -serial chardev:ser -monitor unix:/vm/mon.sock,server=on,wait=off \
         $drive -netdev user,id=n0,hostfwd=tcp::$port-:22 -device $nic,netdev=n0 >/vm/qemu.log 2>&1 &"
     i=0; until basessh true </dev/null >/dev/null 2>&1; do
-        i=$((i+1)); qalive || die "QEMU exited ($vmdir/qemu.log)"; [ $i -gt $wait ] && die "no ssh to $name ($vmdir/console.log)"; sleep 5; done
+        i=$((i+1)); qalive || die "QEMU exited ($vmdir/qemu.log)"; [ $i -gt $wait ] && die "no ssh to $name ($vmdir/console.log)"; sleep 5
+        if [ $disk_if = macos ] && [ $((i % 6)) = 0 ]; then picker; fi
+    done
 }
 basehalt() {
     if vmrunning; then
