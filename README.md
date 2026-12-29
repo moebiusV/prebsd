@@ -243,6 +243,13 @@ Security), and a restart.  Boot a candidate OpenCore or system disk with
 guest as the new image with `dev/macos-save.sh NAME`, then, once a fresh boot of
 it has passed, `dev/macos-save.sh NAME install`.
 
+To bring an image up to date, take the labels from `softwareupdate -l` to
+`dev/macos-update.sh NAME VERSION LABEL...`, then save from its result with
+`DEV_DISK=/vm/up.qcow2`.  `dev/guest/survey-macos.sh` (run as root in the guest)
+lists what a frozen image could do without, and deletes nothing: the paths to go
+are written to `delete.list` by hand.  `dev/guest/check-macos.sh` shows that a
+guest can build C programs and load macFUSE.
+
 **Containers and built VMs** are made once, then run:
 
 ```
