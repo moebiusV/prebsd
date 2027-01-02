@@ -14,6 +14,15 @@
    "targets": ["pdp10-ki"],
    "patch": "simh/patch-sim-tape.py sim_tape.c",
    "why": "open-simh's pdp10-ki runs Cornwell's restore script out of step"
+  },
+  {
+   "name": "qemu-pic32",
+   "repo": "https://github.com/sergev/qemu.git",
+   "commit": "65db49b758581f571a72390f92fb3cb8fef7584a",
+   "targets": ["qemu-pic32"],
+   "patch": "simh/patch-qemu-pic32.py",
+   "optional": true,
+   "why": "QEMU 2.3 with PIC32 boards, for RetroBSD; needs glib-2.0, pixman and zlib"
   }
  ]
 }

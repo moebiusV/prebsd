@@ -1,3 +1,16 @@
+2027-01-01  David Walther
+
+	* simh.json (qemu-pic32): new, optional.
+	* simh/patch-qemu-pic32.py: new; build the PIC32 QEMU with Python 3.
+	* build-simh: build optional sources only when named.
+	* ini/retrobsd.ini: new.
+	* images.json (retrobsd): new.
+	* prebsd.c (boot_once): a step without '>' types nothing.
+	(interact, main): "tty": "bsd" leaves keys and stty alone.
+	* man/prebsd.1: say so.
+	* dist/retrobsd-unix.hex.gz, dist/retrobsd-sdcard.img.gz: new.
+	* Makefile.am, README.md, NEWS, man/build-simh.1: say so.
+
 2026-12-26  David Walther
 
 	* dev/launch/REPAIRS.md: the openbsd-8.0-sparc64 disk has nothing to

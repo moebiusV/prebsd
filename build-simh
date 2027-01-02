@@ -2,7 +2,8 @@
 # build-simh - fetch the simulator sources, build the SIMH versions prebsd needs, install
 # them in simh/bin/ (which prebsd looks in before $PATH).
 #
-#   ./build-simh                 build every target of simh.json that is missing
+#   ./build-simh                 build every target of simh.json that is missing,
+#                                but the "optional" ones, which are built when named
 #   ./build-simh pdp10-ki ...    only these simulators
 #   ./build-simh --list          what simh.json provides
 #
@@ -25,12 +26,13 @@ manifest() {   # manifest -> "name<TAB>repo<TAB>commit<TAB>targets<TAB>patch" li
     python3 -I - <<'PY'
 import json
 for s in json.load(open('simh.json'))['sources']:
-    print("\t".join([s['name'], s['repo'], s['commit'], ' '.join(s['targets']), s.get('patch') or '-']))
+    print("\t".join([s['name'], s['repo'], s['commit'], ' '.join(s['targets']), s.get('patch') or '-',
+                     'optional' if s.get('optional') else '-']))
 PY
 }
 
 if [ "${1:-}" = "--list" ]; then
-    manifest | while IFS="$(printf '\t')" read -r name repo commit targets patch; do
+    manifest | while IFS="$(printf '\t')" read -r name repo commit targets patch optional; do
         for t in $targets; do
             have=missing; [ -x "$BIN/$t" ] && have=built
             printf '%-10s %-15s %.8s  %s\n' "$t" "$name" "$commit" "$have"
@@ -41,10 +43,11 @@ fi
 want="$*"
 
 mkdir -p "$MIRROR/src" "$BIN" build
-manifest | while IFS="$(printf '\t')" read -r name repo commit targets patch; do
+manifest | while IFS="$(printf '\t')" read -r name repo commit targets patch optional; do
     todo=
     for t in $targets; do
         [ -x "$BIN/$t" ] && [ -z "$want" ] && continue
+        [ "$optional" = optional ] && [ -z "$want" ] && continue
         if [ -n "$want" ]; then case " $want " in *" $t "*) ;; *) continue ;; esac; fi
         todo="$todo $t"
     done

@@ -85,7 +85,20 @@ The boot sequence of the manifest,
 .Ql SEND>EXPECT
 pairs separated by
 .Ql | ,
-is typed at the console.
+is typed at the console:
+.Ar SEND
+and a carriage return, then a wait for
+.Ar EXPECT .
+A step without
+.Ql >
+only waits for its text.
+For an image whose manifest entry says
+.Ql \(dqtty\(dq: \(dqbsd\(dq
+no
+.Ql stty -lcase
+is typed after the boot, and
+.Fl i
+passes Backspace and Ctrl-C as they are.
 If a step does not show its text in time the simulator is started again, up to the image's
 .Ql retries
 times: the PDP-10 boot sometimes hangs after the

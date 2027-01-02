@@ -2,6 +2,12 @@ prebsd NEWS
 ==========
 
 unreleased
+  * retrobsd: RetroBSD on an emulated PIC32 Explorer 16 board, with its kernel
+    and SD card in dist/.  The emulator is sergev/qemu, which build-simh builds
+    on request ("optional" in simh.json), with its generators ported to Python 3.
+  * A boot step without '>' only waits for its text.
+  * "tty": "bsd" in images.json: no stty -lcase, and -i sends Backspace and
+    Ctrl-C unchanged.
   * launch: OpenBSD 8.0 macppc boots (kernel from the install CD, system on a SCSI disk); dev/launch/REPAIRS.md
     records what each repaired guest needed.
   * dev-images: openbsd-5.4-amd64, the last OpenBSD before the 5.5 time_t change that broke UFS0 (4.3BSD

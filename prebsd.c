@@ -361,7 +361,7 @@ static int download(const char *url, const char *from, const char *to, const cha
 /* ------------------------------------------------------------------ */
 
 struct image {
-	char *name, *ini, *boot, *simh, *ready, *os, *install, *needs, *emulator;
+	char *name, *ini, *boot, *simh, *ready, *os, *install, *needs, *emulator, *tty;
 	int retries, nfiles;
 	char *url[MAXFILES], *from[MAXFILES], *to[MAXFILES], *sha[MAXFILES];
 };
@@ -388,6 +388,7 @@ static void load_image(json_object *o, struct image *im)
 	im->install = jstr(o, "install");
 	im->needs = jstr(o, "needs");
 	im->emulator = jstr(o, "emulator");
+	im->tty = jstr(o, "tty");
 	im->retries = json_object_object_get_ex(o, "retries", &v) ? json_object_get_int(v) : 1;
 	if (json_object_object_get_ex(o, "files", &v) && json_object_is_type(v, json_type_array)) {
 		int n = json_object_array_length(v);
@@ -709,11 +710,11 @@ static int sync_guest(int fd)
 	return 1;
 }
 
-/* Relay the terminal to the console until Ctrl-] (or the input ends, or a hangup).  For a
- * Unix, Backspace is sent as ^H and Ctrl-C as DEL, its interrupt; the disks are synced
- * before we return, and if no shell answers, a second Ctrl-] is needed to stop anyway.
- * Returns 0 when it is safe to have stopped. */
-static int interact(int fd, int is_unix)
+/* Relay the terminal to the console until Ctrl-] (or the input ends, or a hangup).  With
+ * old_keys (an early Unix) Backspace is sent as ^H and Ctrl-C as DEL, its interrupt.  A
+ * Unix's disks are synced before we return, and if no shell answers, a second Ctrl-] is
+ * needed to stop anyway.  Returns 0 when it is safe to have stopped. */
+static int interact(int fd, int is_unix, int old_keys)
 {
 	struct termios old, raw;
 	int tty = tcgetattr(0, &old) == 0;
@@ -775,9 +776,9 @@ static int interact(int fd, int is_unix)
 				}
 				if (c == '\n')
 					c = '\r';
-				else if (is_unix && c == 0x7f)
+				else if (old_keys && c == 0x7f)
 					c = '\b';
-				else if (is_unix && c == 0x03)
+				else if (old_keys && c == 0x03)
 					c = 0x7f;
 				out[n_out++] = c;
 				if (c == IAC)
@@ -945,15 +946,23 @@ static pid_t boot_once(const char *ini_dir, const char *ini_base, const char *si
 	char *seq = strdup(boot), *save = NULL;
 	int ok = 1;
 	for (char *tok = strtok_r(seq, "|", &save); tok; tok = strtok_r(NULL, "|", &save)) {
+		/* SEND>EXPECT types SEND and a return, then waits; a step without '>'
+		 * only waits */
 		char *gt = strchr(tok, '>');
-		if (!gt)
-			continue;
-		*gt = '\0';
-		const char *send = tok, *expect = gt + 1;
+		const char *send = NULL, *expect = tok;
+		if (gt) {
+			*gt = '\0';
+			send = tok;
+			expect = gt + 1;
+		}
 		if (!*expect)
 			continue;
-		send_console(fd, send);
-		printf("[driver] sent %s, waiting for %s\n", send, expect);
+		if (send) {
+			send_console(fd, send);
+			printf("[driver] sent %s, waiting for %s\n", send, expect);
+		} else {
+			printf("[driver] waiting for %s\n", expect);
+		}
 		if (!wait_for(fd, expect, timeout)) {
 			printf("[driver] TIMEOUT waiting for %s\n", expect);
 			ok = 0;
@@ -1115,6 +1124,8 @@ int main(int argc, char **argv)
 	}
 
 	int is_unix = !im.os || strcmp(im.os, "unix") == 0;
+	/* "tty": "bsd": the guest erases with DEL and interrupts with ^C already */
+	int old_keys = is_unix && !(im.tty && strcmp(im.tty, "bsd") == 0);
 	const char *ready_text = im.ready ? im.ready : "# ";
 	const char *boot = bootopt ? bootopt : im.boot ? im.boot : "boot>:|hp(0,0)unix>mem =";
 	if (!port)
@@ -1164,7 +1175,7 @@ int main(int argc, char **argv)
 
 	/* V7's KL11 console driver hard-codes LCASE (uppercases output); clear it and wait for
 	 * the shell to act on it: a fresh "# " prompt */
-	if (at_shell && is_unix) {
+	if (at_shell && old_keys) {
 		size_t mark = console_len;
 		send_console(fd, "stty -lcase");
 		if (!wait_for_since(fd, "# ", 30, mark))
@@ -1184,7 +1195,7 @@ int main(int argc, char **argv)
 		printf("\n=== console ===\n");
 		print_console();
 		printf("\n");
-		status = interact(fd, is_unix);
+		status = interact(fd, is_unix, old_keys);
 		close(fd);
 		stop_simh(pid);
 		wait_port_free(port);

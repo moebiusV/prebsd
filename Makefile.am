@@ -26,6 +26,7 @@ install-data-hook:
 	$(INSTALL_DATA)   $(srcdir)/images.json  $(DESTDIR)$(prebsddir)/images.json
 	$(INSTALL_DATA)   $(srcdir)/simh.json    $(DESTDIR)$(prebsddir)/simh.json
 	$(INSTALL_DATA)   $(srcdir)/simh/patch-sim-tape.py $(DESTDIR)$(prebsddir)/simh/
+	$(INSTALL_DATA)   $(srcdir)/simh/patch-qemu-pic32.py $(DESTDIR)$(prebsddir)/simh/
 	for f in $(srcdir)/ini/*.ini; do \
 		$(INSTALL_DATA) "$$f" $(DESTDIR)$(prebsddir)/ini/; \
 	done

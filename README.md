@@ -22,6 +22,11 @@ linker against the ported ones.
 Richard Cornwell's tree for the KI10), builds the four simulators and installs them in `simh/bin/`, where `prebsd`
 looks first.
 
+`./prebsd -i retrobsd` boots RetroBSD on an emulated PIC32 board.  Its emulator,
+a QEMU fork, is built on first use (`./build-simh qemu-pic32`; glib, pixman and
+zlib development files).  RetroBSD publishes no binary images, so `dist/` holds
+a kernel and SD card built from its commit e7a6580.
+
 ## Layout
 
   * `prebsd`           C driver: fetch (libcurl) + boot (telnet console)

@@ -1459,6 +1459,34 @@
         "disklabel.filsys label-openbsd77-amd64.img",
         "disklabel.filsys -L mbr label-openbsd77-amd64.img"
       ]
+    },
+    {
+      "name": "retrobsd",
+      "description": "RetroBSD, PIC32 Explorer 16 board, SD card (QEMU)",
+      "provenance": "sergev/retrobsd e7a6580, built with clang",
+      "ini": "retrobsd.ini",
+      "simh": "sh",
+      "tty": "bsd",
+      "boot": "login: |root>Password:|># ",
+      "cc": true,
+      "src": false,
+      "needs": "../simh/bin/qemu-pic32",
+      "install": "./build-simh qemu-pic32",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/retrobsd-unix.hex.gz",
+          "to": "retrobsd-unix.hex",
+          "sha256": "647078fad1a5b4ec48c53db9e2d2a2bd1e55af86449bc939bb999556a19e6338"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/moebiusV/prebsd/main/dist/retrobsd-sdcard.img.gz",
+          "to": "retrobsd-sdcard.img",
+          "sha256": "3e8e9af66b5c6e3505c6e50775fd171b4a19624dd52ebd11ec70b969c4d7a24c"
+        }
+      ],
+      "mount": [
+        "mount.filsys -S 1 retrobsd-sdcard.img mnt"
+      ]
     }
   ]
 }

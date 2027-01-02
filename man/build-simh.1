@@ -31,5 +31,17 @@ simulator has it attached is not served stale
 .Pp
 The PDP-10 KI10 simulator comes from Richard Cornwell's tree: the restore script of his system
 tape runs out of step on other builds.
+.Pp
+A source marked
+.Ql optional
+is built only when named.
+The one there is,
+.Cm qemu-pic32 ,
+is the fork of QEMU 2.3 that emulates PIC32 boards, on which the
+.Cm retrobsd
+image runs; it needs the development files of glib 2, pixman and zlib.
+Its code generators are Python 2, and
+.Pa simh/patch-qemu-pic32.py
+makes them Python 3.
 .Sh SEE ALSO
 .Xr prebsd 1
